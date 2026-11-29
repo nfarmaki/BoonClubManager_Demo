@@ -68,3 +68,16 @@ test('AC-18 scheduling a meeting that starts in the past returns 400', async () 
   assert.equal(thrown(() => s.meetings.createMeeting(alice.id, club.id, meeting({ startsAt: '2026-11-30T10:00:00Z' }))).status, 400);
   assert.equal(thrown(() => s.meetings.createMeeting(alice.id, club.id, meeting({ startsAt: '2026-12-01T10:00:00Z' }))).status, 400);
 });
+
+test('AC-48 a club\'s meetings are visible to its host and members only, soonest first', async () => {
+  const { s, alice, bob, carol, club } = await withClub();
+  s.memberships.join(bob.id, club.id);
+  s.meetings.createMeeting(alice.id, club.id, meeting({ startsAt: '2026-12-20T18:00:00Z', topic: 'Later', questions: ['Why?'], tags: ['plot'] }));
+  s.meetings.createMeeting(alice.id, club.id, meeting({ startsAt: '2026-12-05T18:00:00Z', topic: 'Sooner' }));
+  for (const who of [alice, bob]) {
+    assert.deepEqual(s.meetings.listForClub(who.id, club.id).map((m) => m.topic), ['Sooner', 'Later']);
+  }
+  assert.deepEqual(s.meetings.listForClub(alice.id, club.id)[1].questions, ['Why?']);
+  assert.equal(thrown(() => s.meetings.listForClub(carol.id, club.id)).status, 403);
+  assert.equal(thrown(() => s.meetings.listForClub(alice.id, 999)).status, 404);
+});

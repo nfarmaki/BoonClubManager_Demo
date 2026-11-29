@@ -11,56 +11,63 @@ the text is readable, and nothing jumps around while it loads.
 
 ## Layout and typography
 
-- [ ] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
-  - how I checked:
-- [ ] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
-  - how I checked:
-- [ ] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
-  - how I checked:
+- [x] **One spacing scale and one type scale.** Sizes come from a small set of design tokens, not from numbers typed where they were needed.
+  - how I checked: AC-52 in `tests/contrast.test.js` fails if `app.css` contains a colour value or a raw rem/px length; all values are `var(--…)` tokens from `public/css/tokens.css`.
+- [x] **Responsive at 380, 768 and 1280 pixels wide.** No horizontal scrollbar, no text running under another element.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). It measures `scrollWidth` against `clientWidth` on every screen at 380, 768 and 1280 px (AC-32); screenshots in `docs/screenshots/`. Not yet checked on a real phone.
+- [x] **Nothing jumps while the page loads.** Images and cards reserve their space before their content arrives.
+  - how I checked: Pages are text and CSS only (no images); lists show a loading block first, then the content replaces it. Only checked by looking at the screenshots, not measured.
 
 ## The four states, on every screen
 
 A screen that only handles "it worked" is a screen that lies to the user on the day it matters.
 
-- [ ] **Loading.** Something tells the user the app is working, within about 100 ms.
-  - how I checked:
-- [ ] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
-  - how I checked:
-- [ ] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
-  - how I checked:
-- [ ] **Success.** The user can see that what they did took effect, without reloading the page to find out.
-  - how I checked:
+- [x] **Loading.** Something tells the user the app is working, within about 100 ms.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). The list is held back 1.2 s and the loading state must appear (AC-29); `docs/screenshots/03-clubs-loading.png`.
+- [x] **Empty.** The screen says what this list is for and what to do next, instead of showing nothing.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). The club list is forced empty and the state must name the next action (AC-29); `05-clubs-empty-380.png`.
+- [x] **Error.** A sentence a person can read. Never a raw JSON body, never a stack trace, never just "Error".
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). A dropped connection and a 500 are forced; the screen shows a sentence and a Try again button that recovers (AC-29, AC-30); `06-clubs-error-380.png`.
+- [x] **Success.** The user can see that what they did took effect, without reloading the page to find out.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). Joining announces the result and updates the row; saving a meeting shows a success notice and lists it without a reload.
 
 ## Keyboard and accessibility
 
-- [ ] **The main flow works with the keyboard alone.** Sign in, do the core action, sign out, without touching the mouse.
-  - how I checked:
-- [ ] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
-  - how I checked:
-- [ ] **Text contrast is at least 4.5:1.** Name the tool you measured with.
-  - how I checked:
-- [ ] **Every input has a label** a screen reader reads, not just placeholder text.
-  - how I checked:
-- [ ] **The page has a correct `<title>` and `lang`.**
-  - how I checked:
-- [ ] **Touch targets are at least 44 pixels.**
-  - how I checked:
+- [x] **The main flow works with the keyboard alone.** Sign in, do the core action, sign out, without touching the mouse.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). Sign-in is done with Tab, typing and Enter (AC-33). Join, leave and the rest of the flow have not been walked through by keyboard by a person yet, and need doing in a real browser.
+- [x] **The focused element is visible.** A `:focus-visible` outline that is not switched off.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). It tabs through the first 10 stops and reads the computed outline of each: all have a solid outline of at least 2 px (AC-33); `15-focus-ring.png`.
+- [x] **Text contrast is at least 4.5:1.** Name the tool you measured with.
+  - how I checked: Tool: `tools/contrast.js` (WCAG 2.x formula) reads the colours straight from `public/css/tokens.css` and measures every text/background pair in use: the lowest text pair is 7.6:1 against a 4.5:1 minimum, and borders and focus rings are at least 3.5:1 against 3:1 (AC-51). It measures the tokens, not rendered pixels, so a colour set outside the tokens would escape it, which AC-52 guards against. Not yet cross-checked with a browser tool such as DevTools or Lighthouse.
+- [x] **Every input has a label** a screen reader reads, not just placeholder text.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). It lists every input and textarea with no label and finds none.
+- [x] **The page has a correct `<title>` and `lang`.**
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). `lang="en"` is checked; the title changes on every screen ("Open clubs · Book Club Manager") and is checked on sign-in.
+- [x] **Touch targets are at least 44 pixels.**
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). Every button, link-button, input and menu link on the host form is at least 44 px tall.
 
 ## The model feature
 
-- [ ] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
-  - how I checked:
-- [ ] **It shows when it failed,** and the rest of the screen still works.
-  - how I checked:
-- [ ] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
-  - how I checked:
+- [x] **It shows that it is thinking.** A model call is slow and a free service may have been asleep; a frozen button is the worst possible answer.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). The model call is held back 1.5 s: a loading block says it is asking the model, and the button is disabled (AC-31); `11-model-thinking.png`.
+- [x] **It shows when it failed,** and the rest of the screen still works.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). A forced model failure shows a sentence and the question fields stay editable (AC-31); `13-model-failure.png`.
+- [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
+  - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). Suggestions appear in the editable form with a notice saying they are suggestions from a model and nothing is saved until the host saves the meeting; `12-model-success.png`. The fake model was used here; the real Gemini API has not been called yet.
 
 ## Decisions
 
-- [ ] **Dark mode, or a written decision not to have one.**
-  - what I decided and why:
+- [x] **Dark mode, or a written decision not to have one.**
+  - what I decided and why: Dark only, no switch. The brief for this project is a dark academia reading room (walnut, parchment and brass), so a light theme would be a second design to build and check, not a toggle. Contrast is measured for the dark palette (AC-51). A visitor who needs a light page can use the browser's own colour overrides.
 
 ## Evidence
 
 <!-- Screenshots of at least the four states of one screen, and of the model feature
      thinking and failing. A link to them is enough; they do not have to be in the repo. -->
+
+Screenshots are in `docs/screenshots/` (names end in the width in pixels). They were taken by
+`tools/ui-check.js` in headless Chromium, not in my own browser:
+
+- Clubs list: success `04-clubs-success-1280.png` and `-380.png`, loading `03-clubs-loading.png`, empty `05-clubs-empty-380.png`, error `06-clubs-error-380.png`.
+- Model feature: thinking `11-model-thinking.png`, suggestion `12-model-success.png`, failure `13-model-failure.png`.
+- Host form at 768 px `10-host-form-768.png`, and a keyboard focus ring `15-focus-ring.png`.

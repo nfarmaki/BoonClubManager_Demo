@@ -222,3 +222,45 @@ test('AC-45 only a signed-in user can create an access token, and it works for t
     assert.match(made.body.token, /^bcm_/);
     assert.ok(made.body.expiresAt);
   }));
+
+test('AC-49 the config route is public and says whether Google is on and which tags exist', () =>
+  withServer(async (base) => {
+    const res = await new Client(base).call('GET', '/api/config');
+    assert.equal(res.status, 200);
+    assert.equal(res.body.google, false);
+    assert.ok(res.body.tags.includes('themes'));
+  }));
+
+test('AC-50 /health answers 200, the site serves a titled page, and every response carries security headers', () =>
+  withServer(async (base) => {
+    const health = await fetch(`${base}/health`);
+    assert.equal(health.status, 200);
+    assert.deepEqual(await health.json(), { status: 'ok' });
+    const page = await fetch(base);
+    assert.equal(page.status, 200);
+    assert.match(page.headers.get('content-type'), /text\/html/);
+    assert.match(await page.text(), /<title>Book Club Manager<\/title>/);
+    const csp = page.headers.get('content-security-policy');
+    assert.match(csp, /default-src 'self'/);
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.equal(page.headers.get('x-content-type-options'), 'nosniff');
+  }));
+
+test('AC-48 over HTTP: hosted clubs, and a club\'s meetings for the host and members but not for outsiders', () =>
+  withServer(async (base) => {
+    const host = new Client(base);
+    const member = new Client(base);
+    const outsider = new Client(base);
+    await host.signUp('alice');
+    await member.signUp('bob');
+    await outsider.signUp('carol');
+    const club = (await host.call('POST', '/api/clubs', { name: 'Club', capacity: 3 })).body;
+    await member.call('POST', `/api/clubs/${club.id}/members`);
+    await host.call('POST', `/api/clubs/${club.id}/meetings`, { startsAt: '2026-12-10T18:00:00Z', placeOrLink: 'Library', topic: 'Chapter 1' });
+    assert.deepEqual((await host.call('GET', '/api/me/hosted-clubs')).body.map((c) => c.id), [club.id]);
+    assert.equal((await host.call('GET', `/api/clubs/${club.id}/meetings`)).body.length, 1);
+    assert.equal((await member.call('GET', `/api/clubs/${club.id}/meetings`)).body.length, 1);
+    const denied = await outsider.call('GET', `/api/clubs/${club.id}/meetings`);
+    assert.equal(denied.status, 403);
+    assert.match(denied.body.error, /Only the host and the members/);
+  }));

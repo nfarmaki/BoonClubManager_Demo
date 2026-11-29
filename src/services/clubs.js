@@ -65,5 +65,10 @@ module.exports = function clubsService({ db, repos }) {
     listOpenClubs() {
       return repos.clubs.listOpen(db).map((c) => ({ ...c, free_places: c.capacity - c.member_count }));
     },
+
+    // The clubs a user runs, full ones included, so a host can always reach their own clubs.
+    listHostedClubs(actorId) {
+      return repos.clubs.listHostedBy(db, actorId).map((c) => ({ ...c, free_places: c.capacity - c.member_count }));
+    },
   };
 };

@@ -1,6 +1,6 @@
 'use strict';
 
-const { badRequest, notFound } = require('../errors');
+const { badRequest, forbidden, notFound } = require('../errors');
 const { TAGS } = require('../constants');
 const { nonEmptyString } = require('./validate');
 
@@ -56,6 +56,15 @@ module.exports = function meetingsService({ db, repos, clubs, now }) {
     deleteMeeting(actorId, meetingId) {
       getMeetingAsHost(actorId, meetingId);
       repos.meetings.remove(db, meetingId);
+    },
+
+    // A club's meetings are for its host and its members only.
+    listForClub(actorId, clubId) {
+      const club = clubs.getClub(clubId);
+      if (club.host_id !== actorId && !repos.memberships.exists(db, actorId, clubId)) {
+        throw forbidden('Only the host and the members can see this club\'s meetings.');
+      }
+      return repos.meetings.listForClub(db, clubId).map(present);
     },
 
     listUpcomingForUser(actorId) {

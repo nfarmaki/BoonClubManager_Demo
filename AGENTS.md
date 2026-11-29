@@ -85,3 +85,9 @@ Routes translate HTTP to service calls and results to responses. Services valida
 - save model output without the host's confirmation
 - change or delete tests merely to force a pass
 - log user data, pasted notes, prompts or tokens
+
+## UI checks
+
+- `node tools/contrast.js` measures the colour tokens; `npm test` runs it as AC-51.
+- `node tools/ui-check.js` is the browser check for AC-29 to AC-33. It needs Playwright (`npm install --no-save playwright && npx playwright install chromium`) and is not part of `npm test`.
+- Colours, spacing and type sizes come from `public/css/tokens.css` only (AC-52).

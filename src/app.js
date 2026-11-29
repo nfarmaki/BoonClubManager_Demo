@@ -1,9 +1,11 @@
 'use strict';
 
+const path = require('node:path');
 const express = require('express');
 const session = require('express-session');
 const authRoutes = require('./routes/auth');
 const googleRoutes = require('./routes/google');
+const configRoutes = require('./routes/config');
 const clubRoutes = require('./routes/clubs');
 const { apiNotFound, errorHandler } = require('./routes/http');
 
@@ -12,6 +14,21 @@ const { apiNotFound, errorHandler } = require('./routes/http');
 function createApp({ services, sessionSecret, secureCookies = false, google = null, logger = console }) {
   const app = express();
   app.disable('x-powered-by');
+
+  // The page loads only its own scripts and styles; nothing from another site can run in it.
+  app.use((req, res, next) => {
+    res.set({
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin',
+    });
+    next();
+  });
+
+  // The host checks this to see that the app is up (a free host may need a minute to wake).
+  app.get('/health', (req, res) => res.json({ status: 'ok' }));
+  app.use(express.static(path.join(__dirname, '..', 'public')));
   app.use(express.json({ limit: '100kb' }));
   app.use(
     session({
@@ -23,7 +40,7 @@ function createApp({ services, sessionSecret, secureCookies = false, google = nu
     }),
   );
 
-  app.use('/api', authRoutes(services), googleRoutes({ google, auth: services.auth }), clubRoutes(services), apiNotFound);
+  app.use('/api', configRoutes({ google }), authRoutes(services), googleRoutes({ google, auth: services.auth }), clubRoutes(services), apiNotFound);
   app.use(errorHandler(logger));
   return app;
 }

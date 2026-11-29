@@ -25,8 +25,13 @@ const books = {
     Number(db.prepare('INSERT INTO books (title, author, created_by) VALUES (?, ?, ?)').run(title, author, createdBy).lastInsertRowid),
 };
 
+// Every club read carries its current book and how many members it has, so screens need no second request.
+const CLUB_SELECT = `SELECT c.*, b.title AS book_title, b.author AS book_author,
+         (SELECT COUNT(*) FROM club_memberships m WHERE m.club_id = c.id) AS member_count
+    FROM clubs c LEFT JOIN books b ON b.id = c.current_book_id`;
+
 const clubs = {
-  findById: (db, id) => db.prepare('SELECT * FROM clubs WHERE id = ?').get(id),
+  findById: (db, id) => db.prepare(`${CLUB_SELECT} WHERE c.id = ?`).get(id),
   insert: (db, { hostId, currentBookId, name, description, capacity }) =>
     Number(
       db.prepare('INSERT INTO clubs (host_id, current_book_id, name, description, capacity) VALUES (?, ?, ?, ?, ?)')
@@ -36,12 +41,8 @@ const clubs = {
     db.prepare('UPDATE clubs SET current_book_id = ?, name = ?, description = ?, capacity = ? WHERE id = ?')
       .run(currentBookId, name, description, capacity, id),
   remove: (db, id) => db.prepare('DELETE FROM clubs WHERE id = ?').run(id),
-  listOpen: (db) =>
-    db.prepare(
-      `SELECT * FROM (
-         SELECT c.*, (SELECT COUNT(*) FROM club_memberships m WHERE m.club_id = c.id) AS member_count FROM clubs c
-       ) WHERE member_count < capacity ORDER BY id`,
-    ).all(),
+  listOpen: (db) => db.prepare(`SELECT * FROM (${CLUB_SELECT}) WHERE member_count < capacity ORDER BY id`).all(),
+  listHostedBy: (db, hostId) => db.prepare(`${CLUB_SELECT} WHERE c.host_id = ? ORDER BY c.id`).all(hostId),
 };
 
 const memberships = {
@@ -51,7 +52,9 @@ const memberships = {
   insert: (db, userId, clubId) => db.prepare('INSERT INTO club_memberships (user_id, club_id) VALUES (?, ?)').run(userId, clubId),
   remove: (db, userId, clubId) => db.prepare('DELETE FROM club_memberships WHERE user_id = ? AND club_id = ?').run(userId, clubId),
   clubsForUser: (db, userId) =>
-    db.prepare('SELECT c.* FROM clubs c JOIN club_memberships m ON m.club_id = c.id WHERE m.user_id = ? ORDER BY c.id').all(userId),
+    db.prepare(
+      `SELECT s.* FROM (${CLUB_SELECT}) s JOIN club_memberships m ON m.club_id = s.id WHERE m.user_id = ? ORDER BY s.id`,
+    ).all(userId),
 };
 
 const meetings = {
@@ -65,6 +68,7 @@ const meetings = {
     db.prepare('UPDATE meetings SET starts_at = ?, place_or_link = ?, topic = ?, questions = ?, tags = ? WHERE id = ?')
       .run(startsAt, placeOrLink, topic, JSON.stringify(questions), JSON.stringify(tags), id),
   remove: (db, id) => db.prepare('DELETE FROM meetings WHERE id = ?').run(id),
+  listForClub: (db, clubId) => db.prepare('SELECT * FROM meetings WHERE club_id = ? ORDER BY starts_at').all(clubId),
   listUpcomingForUser: (db, userId, nowIso) =>
     db.prepare(
       `SELECT mt.* FROM meetings mt

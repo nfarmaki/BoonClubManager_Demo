@@ -78,3 +78,30 @@ test('AC-36 lowering capacity below the current member count is refused with 409
   assert.equal(s.clubs.getClub(created.id).capacity, 3);
   assert.equal(s.clubs.updateClub(alice.id, created.id, club({ capacity: 2 })).capacity, 2);
 });
+
+test('AC-9 a club read carries its current book and its member count', async () => {
+  const { s, alice, bob } = await setup();
+  const book = s.clubs.createBook(alice.id, { title: 'Dune', author: 'Frank Herbert' });
+  const created = s.clubs.createClub(alice.id, club({ currentBookId: book.id, capacity: 4 }));
+  s.memberships.join(bob.id, created.id);
+  const read = s.clubs.getClub(created.id);
+  assert.equal(read.book_title, 'Dune');
+  assert.equal(read.book_author, 'Frank Herbert');
+  assert.equal(read.member_count, 1);
+  const open = s.clubs.listOpenClubs()[0];
+  assert.equal(open.book_title, 'Dune');
+  assert.equal(s.memberships.myClubs(bob.id)[0].book_title, 'Dune');
+  assert.equal(s.memberships.myClubs(bob.id)[0].member_count, 1);
+});
+
+test('AC-48 a host sees every club they run, full ones included, and nobody else\'s', async () => {
+  const { s, alice, bob } = await setup();
+  const full = s.clubs.createClub(alice.id, club({ name: 'Full', capacity: 1 }));
+  s.clubs.createClub(alice.id, club({ name: 'Roomy', capacity: 5 }));
+  s.clubs.createClub(bob.id, club({ name: 'Bob\'s' }));
+  s.memberships.join(bob.id, full.id);
+  const hosted = s.clubs.listHostedClubs(alice.id);
+  assert.deepEqual(hosted.map((c) => c.name), ['Full', 'Roomy']);
+  assert.deepEqual(hosted.map((c) => c.free_places), [0, 5]);
+  assert.deepEqual(s.clubs.listHostedClubs(bob.id).map((c) => c.name), ['Bob\'s']);
+});

@@ -1,0 +1,67 @@
+/* Design tokens: the only place a colour, a space, a type size or a radius is written down.
+   Every other stylesheet uses var(--...). The look is dark academia: walnut, parchment and brass.
+   The theme is dark by design; there is no light mode (see docs/UI.md). */
+
+:root {
+  color-scheme: dark;
+
+  /* Colour: surfaces */
+  --color-bg: #14100d;
+  --color-surface: #1e1813;
+  --color-surface-raised: #2a2119;
+  --color-border: #8c7452;
+
+  /* Colour: text (each is checked against every surface it appears on by tests/contrast.test.js) */
+  --color-text: #efe6d2;
+  --color-text-muted: #c2b59c;
+  --color-accent: #d4af6a;
+  --color-accent-strong: #e8c57f;
+  --color-on-accent: #17110a;
+  --color-danger: #f0a69c;
+  --color-success: #a9d6a0;
+  --color-focus: #f5dc9a;
+
+  /* Colour: book spines, decorative only (never the sole carrier of meaning) */
+  --spine-0: #8a2a35;
+  --spine-1: #3a6b4f;
+  --spine-2: #34507f;
+  --spine-3: #6d3a63;
+  --spine-4: #a2742b;
+  --spine-5: #4d6b73;
+
+  /* Space */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Type */
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --text-2xl: 2.125rem;
+  --leading-body: 1.6;
+  --leading-tight: 1.25;
+  --weight-normal: 400;
+  --weight-bold: 700;
+
+  /* Shape */
+  --radius-sm: 3px;
+  --radius-md: 6px;
+  --radius-round: 999px;
+  --border-width: 1px;
+  --rule-width: 3px;
+  --focus-width: 3px;
+  --focus-offset: 2px;
+
+  /* Layout */
+  --page-width: 60rem;
+  --measure: 62ch;
+  --touch-min: 2.75rem;
+  --spine-width: 0.875rem;
+}
