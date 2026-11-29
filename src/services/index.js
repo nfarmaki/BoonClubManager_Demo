@@ -13,7 +13,7 @@ function createServices({ db, hasher, modelClient = null, logger = console, now 
   const clubs = clubsService({ db, repos });
   const memberships = membershipsService({ db, repos, clubs });
   const meetings = meetingsService({ db, repos, clubs, now });
-  const auth = authService({ db, repos, hasher });
+  const auth = authService({ db, repos, hasher, now });
   const assistant = discussionAssistantService({ clubs, client: modelClient, logger });
   return { clubs, memberships, meetings, auth, assistant };
 }

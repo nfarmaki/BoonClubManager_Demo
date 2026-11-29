@@ -74,3 +74,31 @@ test('AC-4 an unverified provider e-mail is refused and links nothing', async ()
   assert.equal(error.status, 403);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM auth_identities').get().n, 0);
 });
+
+test('AC-43 a token identifies exactly the user it was made for', async () => {
+  const { s, alice, bob } = await setup();
+  const { token, expiresAt } = s.auth.createToken(bob.id);
+  assert.match(token, /^bcm_[0-9a-f]{64}$/);
+  assert.equal(Date.parse(expiresAt) > Date.parse('2026-12-30T00:00:00Z'), true);
+  assert.equal(s.auth.userForToken(token).id, bob.id);
+  assert.notEqual(s.auth.userForToken(token).id, alice.id);
+});
+
+test('AC-43 a missing, empty, unknown or expired token is refused with 401', async () => {
+  const { db, s, alice } = await setup();
+  const { token } = s.auth.createToken(alice.id);
+  for (const bad of [undefined, '', 12, 'bcm_not-a-real-token']) {
+    assert.equal(thrown(() => s.auth.userForToken(bad)).status, 401, String(bad));
+  }
+  db.prepare('UPDATE session_tokens SET expires_at = ?').run('2026-11-01T00:00:00.000Z');
+  assert.equal(thrown(() => s.auth.userForToken(token)).status, 401);
+});
+
+test('AC-44 only a hash of the token is stored, never the token itself', async () => {
+  const { db, s, alice } = await setup();
+  const { token } = s.auth.createToken(alice.id);
+  const row = db.prepare('SELECT * FROM session_tokens').get();
+  assert.notEqual(row.token_hash, token);
+  assert.equal(JSON.stringify(row).includes(token), false);
+  assert.match(row.token_hash, /^[0-9a-f]{64}$/);
+});

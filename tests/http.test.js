@@ -210,3 +210,15 @@ test('AC-22 AC-23 the suggestion route answers 200 with the manual fallback when
     assert.equal(res.body.source, 'manual');
     assert.equal(res.body.message, 'Suggestions are unavailable. Write the questions yourself.');
   }));
+
+test('AC-45 only a signed-in user can create an access token, and it works for that user', () =>
+  withServer(async (base) => {
+    const anon = new Client(base);
+    assert.equal((await anon.call('POST', '/api/me/tokens', {})).status, 401);
+    const alice = new Client(base);
+    await alice.signUp('alice');
+    const made = await alice.call('POST', '/api/me/tokens', {});
+    assert.equal(made.status, 201);
+    assert.match(made.body.token, /^bcm_/);
+    assert.ok(made.body.expiresAt);
+  }));

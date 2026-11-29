@@ -1,14 +1,34 @@
 'use strict';
 
 const { badRequest, unauthorized, forbidden, conflict } = require('../errors');
+const crypto = require('node:crypto');
 const { nonEmptyString } = require('./validate');
 
 const MIN_PASSWORD = 8;
+const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const publicUser = (u) => ({ id: u.id, email: u.email, displayName: u.display_name });
 
 // hasher is injected ({ hash, verify }) so tests do not need the real bcrypt.
-module.exports = function authService({ db, repos, hasher }) {
+module.exports = function authService({ db, repos, hasher, now }) {
   return {
+    // A token acts as exactly one user and has no more rights than that user. The raw token is
+    // shown once; only its hash is stored.
+    createToken(userId) {
+      const token = `bcm_${crypto.randomBytes(32).toString('hex')}`;
+      const expiresAt = new Date(now().getTime() + TOKEN_LIFETIME_MS).toISOString();
+      repos.tokens.insert(db, { tokenHash: hashToken(token), userId, expiresAt });
+      return { token, expiresAt };
+    },
+
+    userForToken(token) {
+      const row = typeof token === 'string' && token !== '' ? repos.tokens.findByHash(db, hashToken(token)) : undefined;
+      if (!row || Date.parse(row.expires_at) <= now().getTime()) {
+        throw unauthorized('The access token is missing, invalid or expired.');
+      }
+      return publicUser(repos.users.findById(db, row.user_id));
+    },
+
     async register({ email, password, displayName }) {
       const address = nonEmptyString(email, 'E-mail').toLowerCase();
       if (!address.includes('@')) throw badRequest('Enter a valid e-mail address.');

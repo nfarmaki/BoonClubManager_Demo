@@ -13,6 +13,12 @@ const users = {
     db.prepare('INSERT INTO auth_identities (user_id, provider, provider_subject) VALUES (?, ?, ?)').run(userId, provider, subject),
 };
 
+const tokens = {
+  insert: (db, { tokenHash, userId, expiresAt }) =>
+    db.prepare('INSERT INTO session_tokens (token_hash, user_id, expires_at) VALUES (?, ?, ?)').run(tokenHash, userId, expiresAt),
+  findByHash: (db, tokenHash) => db.prepare('SELECT * FROM session_tokens WHERE token_hash = ?').get(tokenHash),
+};
+
 const books = {
   findById: (db, id) => db.prepare('SELECT * FROM books WHERE id = ?').get(id),
   insert: (db, { title, author, createdBy }) =>
@@ -68,4 +74,4 @@ const meetings = {
     ).all(userId, nowIso),
 };
 
-module.exports = { users, books, clubs, memberships, meetings };
+module.exports = { users, tokens, books, clubs, memberships, meetings };

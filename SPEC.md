@@ -71,10 +71,12 @@ Users are readers who join reading circles and hosts who run them. Any signed-in
 
 ## MCP tools
 
-The Exercise 1 tools (`find_lecture`, `search_lectures`) are replaced by project tools. The server acts as one user through an ordinary session token in `MCP_TOKEN` and never as an admin.
+The server grew out of Exercise 1: the protocol loop is the same, and the two Exercise 1 tools (`find_lecture`, `search_lectures`) are kept so the Exercise 1 check still passes. The five club tools below sit beside them. The server opens the same database and builds the same services as the web app. It acts as one user: the owner of the access token in `MCP_TOKEN`, an ordinary per-user token created in the app (`POST /api/me/tokens` while signed in), valid for 30 days and stored only as a hash. It checks the token on every call, so it can do exactly what that person may do and there is no admin path.
 
 | Tool | What it does | Service function |
 | --- | --- | --- |
+| `find_lecture` | Return the title and topics of one course lecture by its number, 1 to 12. | none (Exercise 1, reads `lectures.json`) |
+| `search_lectures` | Search course lectures by a keyword found in their titles or topics. | none (Exercise 1, reads `lectures.json`) |
 | `list_open_clubs` | Lists clubs that still have free places, with current book, capacity and free places. | `clubs.listOpen` |
 | `my_clubs` | Lists the clubs the signed-in user has joined. | `memberships.listForUser` |
 | `join_club` | Joins a club by id; refused with a conflict if it is full or already joined. | `memberships.join` |
@@ -141,6 +143,11 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - [AC-26] Each MCP tool calls the same service function as its HTTP route, shown by a test that spies on the service.
 - [AC-27] An MCP `join_club` call on a full club gives the same 409 outcome as the REST API and creates no row.
 - [AC-28] Every MCP tool description is at least 20 characters long.
+- [AC-43] The MCP server acts only as the owner of its token: a missing, invalid or expired token makes every club tool return a 401 tool error and change nothing, and a valid token never acts as another user.
+- [AC-44] Only a hash of an access token is stored; the token itself is never in the database.
+- [AC-45] Only a signed-in user can create an access token over HTTP.
+- [AC-46] The MCP protocol loop answers initialize, ignores notifications, rejects unknown methods and tools with JSON-RPC errors, reports a failing tool as a result with isError, and never leaks the text of an unexpected error.
+- [AC-47] The real MCP server process, started on a database file, answers as the token's user, refuses without a token, and survives a line that is not JSON.
 
 ### UI
 
@@ -162,7 +169,7 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 
 ## Spec vs result
 
-- **Passed:** the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
+- **Passed:** the MCP server (five club tools beside the two Exercise 1 tools, AC-26 to AC-28 and AC-43 to AC-47, and the Exercise 1 check 12/12); the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
 - **Missed or reinterpreted:** AC-13 is tested on SQLite, where `BEGIN IMMEDIATE` serialises writers; on PostgreSQL the same guarantee needs a row lock (`SELECT ... FOR UPDATE` on the club) inside the transaction.
 - **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
-- **Remaining scope:** a real Google sign-in against a registered OAuth client (the flow and its tests exist, but have only run against a fake Google), the model feature's screen (its service, route and fake-client tests exist, AC-19 to AC-25 and AC-42, but it has not yet run against the real Gemini API), the MCP tools (AC-26 to AC-28), the UI (AC-29 to AC-33), deployment, and the secret scan (AC-35).
+- **Remaining scope:** a real Google sign-in against a registered OAuth client (the flow and its tests exist, but have only run against a fake Google), the model feature's screen (its service, route and fake-client tests exist, AC-19 to AC-25 and AC-42, but it has not yet run against the real Gemini API), the UI (AC-29 to AC-33), deployment, and the secret scan (AC-35).

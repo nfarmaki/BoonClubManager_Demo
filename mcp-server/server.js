@@ -1,209 +1,59 @@
+'use strict';
+
+// The project's MCP server. It speaks JSON-RPC over stdin/stdout, so nothing but protocol may be
+// written to stdout: all logging goes to stderr.
+//
+// It acts as one user: the owner of the token in MCP_TOKEN. Create a token in the app
+// (POST /api/me/tokens while signed in) and put it in the MCP_TOKEN environment variable.
+// The token is checked on every tool call, so an expired or revoked token stops working at once.
 
 const readline = require('node:readline');
 const fs = require('node:fs');
 const path = require('node:path');
+const { createMcpHandler } = require('../src/mcp/protocol');
+const { createProjectTools } = require('../src/mcp/tools');
+const { openDb } = require('../src/data/db');
+const { createServices } = require('../src/services');
+const lectureTools = require('./lectures');
 
-// Load lecture data
-const lectures = JSON.parse(
-  fs.readFileSync(
-    path.join(__dirname, 'lectures.json'),
-    'utf8'
-  )
-);
+const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'bookclub.db');
+fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 
-// Create a tool result
-function textResult(id, text, isError = false) {
-  return {
-    jsonrpc: '2.0',
-    id,
-    result: {
-      content: [{ type: 'text', text }],
-      isError
-    }
-  };
-}
+// The MCP server never registers or signs anyone in, so it gets a hasher that refuses to run.
+const noPasswords = {
+  hash: () => { throw new Error('The MCP server does not handle passwords.'); },
+  verify: () => { throw new Error('The MCP server does not handle passwords.'); },
+};
+const toStderr = { info: (line) => console.error(line), error: (line) => console.error(line) };
+const services = createServices({ db: openDb(dbFile), hasher: noPasswords, logger: toStderr });
 
-// Available MCP tools
-const tools = [
-  {
-    name: 'find_lecture',
-    description:
-      'Return the title and topics of one course lecture by its number, 1 to 12. Use it when asked what a lecture covers.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        number: {
-          type: 'integer',
-          description: 'Lecture number, 1 to 12'
-        }
-      },
-      required: ['number']
-    }
-  },
-  {
-    name: 'search_lectures',
-    description:
-      'Search course lectures by a keyword found in their titles or topics. Use this tool when looking for lectures about a specific subject.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        keyword: {
-          type: 'string',
-          description: 'Keyword to search for, such as HTTP or testing'
-        }
-      },
-      required: ['keyword']
-    }
-  }
-];
-
-// Send a JSON-RPC response
-function send(reply) {
-  process.stdout.write(JSON.stringify(reply) + '\n');
-}
-
-// Process incoming MCP requests
-function handle(msg) {
-
-  // Initialize
-  if (msg.method === 'initialize') {
-    return {
-      jsonrpc: '2.0',
-      id: msg.id,
-      result: {
-        protocolVersion: msg.params.protocolVersion,
-        capabilities: { tools: {} },
-        serverInfo: {
-          name: 'lectures',
-          version: '0.1.0'
-        }
-      }
-    };
-  }
-
-  // Notification: no response
-  if (msg.method === 'notifications/initialized') {
-    return null;
-  }
-
-  // Return available tools
-  if (msg.method === 'tools/list') {
-    return {
-      jsonrpc: '2.0',
-      id: msg.id,
-      result: { tools }
-    };
-  }
-
-  // Execute MCP tools
-  if (msg.method === 'tools/call') {
-    const name = msg.params.name;
-    const args = msg.params.arguments || {};
-
-    // Tool 1: Find lecture by number
-    if (name === 'find_lecture') {
-      const lecture = lectures.find(
-        l => l.number === args.number
-      );
-
-      if (!lecture) {
-        return textResult(
-          msg.id,
-          'There is no lecture ' + args.number +
-          '. The course has lectures 1 to 12.',
-          true
-        );
-      }
-
-      return textResult(
-        msg.id,
-        'Lecture ' + lecture.number + ': ' +
-        lecture.title + '. Topics: ' + lecture.topics
-      );
-    }
-
-    // Tool 2: Search lectures by keyword
-    if (name === 'search_lectures') {
-      if (
-        typeof args.keyword !== 'string' ||
-        args.keyword.trim() === ''
-      ) {
-        return {
-          jsonrpc: '2.0',
-          id: msg.id,
-          error: {
-            code: -32602,
-            message: 'A non-empty keyword is required'
-          }
-        };
-      }
-
-      const keyword = args.keyword.trim().toLowerCase();
-
-      const matches = lectures.filter(lecture => {
-        const title = String(lecture.title).toLowerCase();
-        const topics = String(lecture.topics).toLowerCase();
-
-        return (
-          title.includes(keyword) ||
-          topics.includes(keyword)
-        );
-      });
-
-      if (matches.length === 0) {
-        return textResult(
-          msg.id,
-          'No lectures found matching: ' + args.keyword
-        );
-      }
-
-      const result = matches.map(lecture =>
-        'Lecture ' + lecture.number +
-        ': ' + lecture.title +
-        '. Topics: ' + lecture.topics
-      ).join('\n');
-
-      return textResult(msg.id, result);
-    }
-
-    // Unknown tool
-    return {
-      jsonrpc: '2.0',
-      id: msg.id,
-      error: {
-        code: -32602,
-        message: 'Unknown tool: ' + name
-      }
-    };
-  }
-
-  // Unknown method
-  if (msg.id !== undefined) {
-    return {
-      jsonrpc: '2.0',
-      id: msg.id,
-      error: {
-        code: -32601,
-        message: 'Unknown method: ' + msg.method
-      }
-    };
-  }
-
-  return null;
-}
-
-// Read messages from standard input
-const lines = readline.createInterface({
-  input: process.stdin
+const projectTools = createProjectTools({
+  services,
+  authenticate: () => services.auth.userForToken(process.env.MCP_TOKEN).id,
 });
 
-lines.on('line', line => {
-  console.error('got: ' + line);
+const handle = createMcpHandler({
+  tools: [...lectureTools, ...projectTools],
+  serverInfo: { name: 'book-club-manager', version: '0.2.0' },
+  onError: (error) => console.error(`Tool error: ${error.message}`),
+});
 
-  const msg = JSON.parse(line);
-  const reply = handle(msg);
+function send(reply) {
+  process.stdout.write(`${JSON.stringify(reply)}\n`);
+}
 
-  if (reply) {
-    send(reply);
-  }
+// Messages are answered one at a time, in the order they arrive.
+let queue = Promise.resolve();
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  queue = queue.then(async () => {
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return send({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } });
+    }
+    const reply = await handle(msg);
+    if (reply) send(reply);
+    return undefined;
+  });
 });

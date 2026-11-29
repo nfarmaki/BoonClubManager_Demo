@@ -49,9 +49,10 @@ Routes translate HTTP to service calls and results to responses. Services valida
 
 ## The MCP server
 
-- Lives in `mcp-server/`; it grows out of Exercise 1.
+- Lives in `mcp-server/`; it grows out of Exercise 1. The two Exercise 1 tools (`find_lecture`, `search_lectures`) stay, because `node mcp-server/check.mjs` and CI require them. The project tools are in `src/mcp/tools.js`, the protocol loop in `src/mcp/protocol.js`.
+- Nothing but protocol may be written to stdout; log to stderr.
 - Every tool calls the same service function as the matching HTTP route. A tool never writes its own query.
-- The server acts as one user through the session token in `MCP_TOKEN`, never as an admin.
+- The server acts as one user: the owner of the access token in `MCP_TOKEN` (created with `POST /api/me/tokens`), never as an admin. The token is checked on every call.
 - Each tool description is at least 20 characters; the description is what the model reads when choosing.
 - Update the tool table in `SPEC.md` and ask before adding, renaming or removing a tool.
 
