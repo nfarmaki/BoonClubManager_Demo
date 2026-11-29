@@ -30,7 +30,7 @@ avatar, change the password, and choose a colour theme. Today an account cannot 
   localStorage avoids the flash.
 
 ## Decisions
-- **Themes** (colour tokens only): Dark academia (today's), Parchment (light), High contrast, and
+- **Themes** (colour tokens only): Dark academia (today's), Parchment (light), Maroon (Burgundy), and
   Amethyst with brass (violet surfaces, gold accent). Palettes were checked with the contrast tool;
   Parchment needs a per-theme text-on-spine colour for the calendar leaf (new token).
 - **Avatar:** 8 icons (quill, owl, lamp, bookmark, key, candle, globe, teacup) drawn as small SVGs,
