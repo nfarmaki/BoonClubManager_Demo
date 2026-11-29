@@ -16,7 +16,7 @@ const clubIdArguments = {
 
 // Every tool does exactly what its HTTP route does: authenticate as the token's user, then call the
 // same service function. No tool writes its own query, so no rule can be skipped by using MCP.
-// `authenticate` returns the id of the user the token belongs to, or throws a 401.
+// `authenticate` resolves to the id of the user the token belongs to, or rejects with a 401.
 // Services are read at call time (services.x.y), never copied, so a test can watch the real call.
 function createProjectTools({ services, authenticate }) {
   return [
@@ -24,8 +24,8 @@ function createProjectTools({ services, authenticate }) {
       name: 'list_open_clubs',
       description: 'List the book clubs that still have free places, with their current book, capacity and free places. Use it when asked which clubs can be joined.',
       inputSchema: noArguments,
-      handler: () => {
-        authenticate();
+      handler: async () => {
+        await authenticate();
         return services.clubs.listOpenClubs();
       },
     },
@@ -33,14 +33,14 @@ function createProjectTools({ services, authenticate }) {
       name: 'my_clubs',
       description: 'List the book clubs the signed-in user has joined. Use it when asked which clubs the user belongs to.',
       inputSchema: noArguments,
-      handler: () => services.memberships.myClubs(authenticate()),
+      handler: async () => services.memberships.myClubs(await authenticate()),
     },
     {
       name: 'join_club',
       description: 'Join a book club by its id. Refused with a conflict error if the club is full or the user is already a member.',
       inputSchema: clubIdArguments,
-      handler: (args) => {
-        const userId = authenticate();
+      handler: async (args) => {
+        const userId = await authenticate();
         return services.memberships.join(userId, clubIdArg(args));
       },
     },
@@ -48,9 +48,9 @@ function createProjectTools({ services, authenticate }) {
       name: 'leave_club',
       description: 'Leave a book club the signed-in user belongs to, by its id. Use it when the user wants to stop being a member.',
       inputSchema: clubIdArguments,
-      handler: (args) => {
-        const userId = authenticate();
-        services.memberships.leave(userId, clubIdArg(args));
+      handler: async (args) => {
+        const userId = await authenticate();
+        await services.memberships.leave(userId, clubIdArg(args));
         return 'You have left the club.';
       },
     },
@@ -58,7 +58,7 @@ function createProjectTools({ services, authenticate }) {
       name: 'upcoming_meetings',
       description: 'List upcoming discussion meetings for the clubs the signed-in user has joined, soonest first. Use it when asked what is coming up.',
       inputSchema: noArguments,
-      handler: () => services.meetings.listUpcomingForUser(authenticate()),
+      handler: async () => services.meetings.listUpcomingForUser(await authenticate()),
     },
   ];
 }

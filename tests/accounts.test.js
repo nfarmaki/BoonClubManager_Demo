@@ -7,7 +7,7 @@ const { setup, thrown } = require('./helpers');
 test('AC-1 registering stores a hash and never the plain password', async () => {
   const { db, s } = await setup();
   const user = await s.auth.register({ email: 'New@Example.com', password: 'secret-pass' });
-  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  const row = await db.get('SELECT * FROM users WHERE id = ?', [user.id]);
   assert.notEqual(row.password_hash, 'secret-pass');
   assert.equal(row.password_hash, 'hashed:secret-pass');
   assert.equal(row.email, 'new@example.com');
@@ -39,65 +39,65 @@ test('AC-2 a wrong password, an unknown e-mail or a non-string e-mail returns 40
 
 test('AC-2 a social-only account cannot sign in with a password', async () => {
   const { s } = await setup();
-  s.auth.signInWithProvider({ provider: 'google', subject: 'g-1', email: 'social@example.com', emailVerified: true });
+  await s.auth.signInWithProvider({ provider: 'google', subject: 'g-1', email: 'social@example.com', emailVerified: true });
   const error = await thrown(() => s.auth.login({ email: 'social@example.com', password: 'anything-1' }));
   assert.equal(error.status, 401);
 });
 
 test('AC-5 getUser returns the public user, and an unknown user id is treated as signed out (401)', async () => {
   const { s, alice } = await setup();
-  assert.deepEqual(s.auth.getUser(alice.id), { id: alice.id, email: 'alice@example.com', displayName: 'Alice' });
-  assert.equal(thrown(() => s.auth.getUser(9999)).status, 401);
+  assert.deepEqual(await s.auth.getUser(alice.id), { id: alice.id, email: 'alice@example.com', displayName: 'Alice' });
+  assert.equal((await thrown(() => s.auth.getUser(9999))).status, 401);
 });
 
 test('AC-3 a verified provider e-mail links to the existing account, with no second user', async () => {
   const { db, s, alice } = await setup();
-  const viaGoogle = s.auth.signInWithProvider({ provider: 'google', subject: 'g-alice', email: 'Alice@example.com', emailVerified: true });
+  const viaGoogle = await s.auth.signInWithProvider({ provider: 'google', subject: 'g-alice', email: 'Alice@example.com', emailVerified: true });
   assert.equal(viaGoogle.id, alice.id);
-  const again = s.auth.signInWithProvider({ provider: 'google', subject: 'g-alice', email: 'alice@example.com', emailVerified: true });
+  const again = await s.auth.signInWithProvider({ provider: 'google', subject: 'g-alice', email: 'alice@example.com', emailVerified: true });
   assert.equal(again.id, alice.id);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'alice@example.com'").get().n, 1);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM auth_identities').get().n, 1);
+  assert.equal((await db.get("SELECT COUNT(*) AS n FROM users WHERE email = 'alice@example.com'")).n, 1);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM auth_identities')).n, 1);
 });
 
 test('AC-3 a verified provider e-mail with no account creates one account', async () => {
   const { s } = await setup();
-  const named = s.auth.signInWithProvider({ provider: 'google', subject: 'g-1', email: 'dora@example.com', emailVerified: true, displayName: 'Dora' });
+  const named = await s.auth.signInWithProvider({ provider: 'google', subject: 'g-1', email: 'dora@example.com', emailVerified: true, displayName: 'Dora' });
   assert.equal(named.displayName, 'Dora');
-  const unnamed = s.auth.signInWithProvider({ provider: 'google', subject: 'g-2', email: 'eve@example.com', emailVerified: true });
+  const unnamed = await s.auth.signInWithProvider({ provider: 'google', subject: 'g-2', email: 'eve@example.com', emailVerified: true });
   assert.equal(unnamed.displayName, 'eve');
 });
 
 test('AC-4 an unverified provider e-mail is refused and links nothing', async () => {
   const { db, s } = await setup();
-  const error = thrown(() => s.auth.signInWithProvider({ provider: 'google', subject: 'g-x', email: 'alice@example.com', emailVerified: false }));
+  const error = await thrown(() => s.auth.signInWithProvider({ provider: 'google', subject: 'g-x', email: 'alice@example.com', emailVerified: false }));
   assert.equal(error.status, 403);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM auth_identities').get().n, 0);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM auth_identities')).n, 0);
 });
 
 test('AC-43 a token identifies exactly the user it was made for', async () => {
   const { s, alice, bob } = await setup();
-  const { token, expiresAt } = s.auth.createToken(bob.id);
+  const { token, expiresAt } = await s.auth.createToken(bob.id);
   assert.match(token, /^bcm_[0-9a-f]{64}$/);
   assert.equal(Date.parse(expiresAt) > Date.parse('2026-12-30T00:00:00Z'), true);
-  assert.equal(s.auth.userForToken(token).id, bob.id);
-  assert.notEqual(s.auth.userForToken(token).id, alice.id);
+  assert.equal((await s.auth.userForToken(token)).id, bob.id);
+  assert.notEqual((await s.auth.userForToken(token)).id, alice.id);
 });
 
 test('AC-43 a missing, empty, unknown or expired token is refused with 401', async () => {
   const { db, s, alice } = await setup();
-  const { token } = s.auth.createToken(alice.id);
+  const { token } = await s.auth.createToken(alice.id);
   for (const bad of [undefined, '', 12, 'bcm_not-a-real-token']) {
-    assert.equal(thrown(() => s.auth.userForToken(bad)).status, 401, String(bad));
+    assert.equal((await thrown(() => s.auth.userForToken(bad))).status, 401, String(bad));
   }
-  db.prepare('UPDATE session_tokens SET expires_at = ?').run('2026-11-01T00:00:00.000Z');
-  assert.equal(thrown(() => s.auth.userForToken(token)).status, 401);
+  await db.run('UPDATE session_tokens SET expires_at = ?', ['2026-11-01T00:00:00.000Z']);
+  assert.equal((await thrown(() => s.auth.userForToken(token))).status, 401);
 });
 
 test('AC-44 only a hash of the token is stored, never the token itself', async () => {
   const { db, s, alice } = await setup();
-  const { token } = s.auth.createToken(alice.id);
-  const row = db.prepare('SELECT * FROM session_tokens').get();
+  const { token } = await s.auth.createToken(alice.id);
+  const row = await db.get('SELECT * FROM session_tokens');
   assert.notEqual(row.token_hash, token);
   assert.equal(JSON.stringify(row).includes(token), false);
   assert.match(row.token_hash, /^[0-9a-f]{64}$/);

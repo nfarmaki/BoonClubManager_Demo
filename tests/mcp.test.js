@@ -10,7 +10,7 @@ const PROJECT_TOOLS = ['list_open_clubs', 'my_clubs', 'join_club', 'leave_club',
 
 // An MCP server acting as the owner of `token`, built the way mcp-server/server.js builds it.
 function serverFor(s, token) {
-  const tools = createProjectTools({ services: s, authenticate: () => s.auth.userForToken(token).id });
+  const tools = createProjectTools({ services: s, authenticate: async () => (await s.auth.userForToken(token)).id });
   return { tools, handle: createMcpHandler({ tools, serverInfo: { name: 'test', version: '0' } }) };
 }
 
@@ -20,8 +20,8 @@ const textOf = (reply) => reply.result.content[0].text;
 
 async function world() {
   const ctx = await setup();
-  const club = ctx.s.clubs.createClub(ctx.alice.id, { name: 'Test club', capacity: 1 });
-  const { token } = ctx.s.auth.createToken(ctx.bob.id);
+  const club = await ctx.s.clubs.createClub(ctx.alice.id, { name: 'Test club', capacity: 1 });
+  const { token } = await ctx.s.auth.createToken(ctx.bob.id);
   return { ...ctx, club, token, ...serverFor(ctx.s, token) };
 }
 
@@ -74,31 +74,31 @@ test('AC-26 the tools return what the services return', async () => {
   assert.deepEqual(open.map((c) => c.id), [club.id]);
   assert.equal(textOf(await call(handle, 'join_club', { clubId: club.id })).includes('"userId": ' + bob.id), true);
   assert.deepEqual(JSON.parse(textOf(await call(handle, 'my_clubs', {}))).map((c) => c.id), [club.id]);
-  s.meetings.createMeeting(alice.id, club.id, { startsAt: '2026-12-10T18:00:00Z', placeOrLink: 'Library', topic: 'Chapter 1' });
+  await s.meetings.createMeeting(alice.id, club.id, { startsAt: '2026-12-10T18:00:00Z', placeOrLink: 'Library', topic: 'Chapter 1' });
   assert.equal(JSON.parse(textOf(await call(handle, 'upcoming_meetings', {})))[0].topic, 'Chapter 1');
   assert.equal(textOf(await call(handle, 'leave_club', { clubId: club.id })), 'You have left the club.');
 });
 
 test('AC-27 joining a full club through MCP gives the same 409 as the REST API and adds no row', async () => {
   const { db, s, handle, club, carol } = await world();
-  s.memberships.join(carol.id, club.id);
+  await s.memberships.join(carol.id, club.id);
   const reply = await call(handle, 'join_club', { clubId: club.id });
   assert.equal(reply.result.isError, true);
   assert.equal(textOf(reply), 'Error 409: This club is full.');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_memberships').get().n, 1);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM club_memberships')).n, 1);
 });
 
 test('AC-43 the server acts as the token\'s user only: Bob\'s token joins as Bob, never as anyone else', async () => {
   const { db, handle, club, bob } = await world();
   await call(handle, 'join_club', { clubId: club.id });
-  const owners = db.prepare('SELECT user_id FROM club_memberships').all().map((r) => r.user_id);
+  const owners = (await db.all('SELECT user_id FROM club_memberships')).map((r) => r.user_id);
   assert.deepEqual(owners, [bob.id]);
 });
 
 test('AC-43 a missing, invalid or expired token makes every tool return a 401 tool error and changes nothing', async () => {
   const { db, s, club } = await world();
-  const expired = s.auth.createToken(1).token;
-  db.prepare('UPDATE session_tokens SET expires_at = ?').run('2026-11-01T00:00:00.000Z');
+  const expired = (await s.auth.createToken(1)).token;
+  await db.run('UPDATE session_tokens SET expires_at = ?', ['2026-11-01T00:00:00.000Z']);
   for (const token of [undefined, 'bcm_made-up', expired]) {
     const { handle } = serverFor(s, token);
     for (const name of PROJECT_TOOLS) {
@@ -107,7 +107,7 @@ test('AC-43 a missing, invalid or expired token makes every tool return a 401 to
       assert.equal(textOf(reply), 'Error 401: The access token is missing, invalid or expired.');
     }
   }
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM club_memberships').get().n, 0);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM club_memberships')).n, 0);
 });
 
 test('AC-26 a bad clubId is a 400 tool error and the service is not reached', async () => {

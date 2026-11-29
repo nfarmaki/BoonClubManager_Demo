@@ -11,9 +11,12 @@ const { apiNotFound, errorHandler } = require('./routes/http');
 
 // Builds the Express app around ready-made services. Nothing here reads the environment,
 // so tests can build an app with a fake clock, a fake hasher and a throwaway database.
-function createApp({ services, sessionSecret, secureCookies = false, google = null, logger = console }) {
+function createApp({ services, sessionSecret, sessionStore, secureCookies = false, google = null, logger = console }) {
   const app = express();
   app.disable('x-powered-by');
+  // On a host such as Render the app sits behind a proxy that ends HTTPS. Without this, Express thinks
+  // every request is plain HTTP and never sets the secure session cookie.
+  if (secureCookies) app.set('trust proxy', 1);
 
   // The page loads only its own scripts and styles; nothing from another site can run in it.
   app.use((req, res, next) => {
@@ -34,6 +37,7 @@ function createApp({ services, sessionSecret, secureCookies = false, google = nu
     session({
       name: 'connect.sid',
       secret: sessionSecret,
+      store: sessionStore, // undefined means express-session's in-memory store, which tests use
       resave: false,
       saveUninitialized: false,
       cookie: { httpOnly: true, sameSite: 'lax', secure: secureCookies, maxAge: 7 * 24 * 60 * 60 * 1000 },

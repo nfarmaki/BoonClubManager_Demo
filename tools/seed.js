@@ -8,22 +8,21 @@ if (process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
-const fs = require('node:fs');
-const path = require('node:path');
-const { openDb } = require('../src/data/db');
+const { connect } = require('../src/data/connect');
 const { createServices } = require('../src/services');
 const hasher = require('../src/infra/bcryptHasher');
 const { seed } = require('../src/seed');
 
-const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'bookclub.db');
-fs.mkdirSync(path.dirname(dbFile), { recursive: true });
-const db = openDb(dbFile);
-
-seed({ db, services: createServices({ db, hasher }) }).then((result) => {
+connect().then(async (db) => {
+  const result = await seed({ db, services: createServices({ db, hasher }) });
+  await db.close();
   if (!result.seeded) {
     console.log('The demo data is already there, so nothing was added.');
   } else {
     console.log('Demo data added: 4 readers, 6 clubs, meetings over the coming weeks.');
   }
   console.log(`Sign in with ${result.emails.join(', ')} and the password ${result.password} (local demo accounts only).`);
+}).catch((error) => {
+  console.error(`The demo data could not be added: ${error.message}`);
+  process.exit(1);
 });

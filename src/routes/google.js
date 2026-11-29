@@ -39,7 +39,7 @@ module.exports = function googleRoutes({ google, auth }) {
       throw new AppError(502, 'Google sign-in failed. Please try again, or use your password.');
     }
 
-    const user = auth.signInWithProvider({ provider: 'google', ...profile });
+    const user = await auth.signInWithProvider({ provider: 'google', ...profile });
     await startSession(req, user.id);
     res.redirect('/');
   });

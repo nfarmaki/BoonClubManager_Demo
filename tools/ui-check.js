@@ -36,7 +36,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': '
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
 async function main() {
-  const db = openDb();
+  const db = await openDb();
   let model = { mode: 'ok', delay: 0 };
   const fakeModel = { generate: async () => {
     if (model.delay) await new Promise((r) => setTimeout(r, model.delay));
@@ -47,15 +47,15 @@ async function main() {
   const alice = await s.auth.register({ email: 'alice@example.com', password: 'password-1', displayName: 'Alice' });
   const bob = await s.auth.register({ email: 'bob@example.com', password: 'password-2', displayName: 'Bob' });
   const carol = await s.auth.register({ email: 'carol@example.com', password: 'password-3', displayName: 'Carol' });
-  const dune = s.clubs.createBook(alice.id, { title: 'Dune', author: 'Frank Herbert' });
-  const rebecca = s.clubs.createBook(alice.id, { title: 'Rebecca', author: 'Daphne du Maurier' });
-  const c1 = s.clubs.createClub(alice.id, { name: 'Sand and Spice: a Dune club', description: 'We read slowly and argue loudly about ecology, empire and religion.', capacity: 6, currentBookId: dune.id });
-  const c2 = s.clubs.createClub(alice.id, { name: 'Gothic Thursdays', description: 'Manderley, moors and unreliable narrators.', capacity: 2, currentBookId: rebecca.id });
-  const c3 = s.clubs.createClub(carol.id, { name: 'A very long club name that keeps going to test how the layout wraps on a narrow phone screen', capacity: 4 });
-  s.memberships.join(carol.id, c2.id);
-  s.memberships.join(bob.id, c1.id);
+  const dune = await s.clubs.createBook(alice.id, { title: 'Dune', author: 'Frank Herbert' });
+  const rebecca = await s.clubs.createBook(alice.id, { title: 'Rebecca', author: 'Daphne du Maurier' });
+  const c1 = await s.clubs.createClub(alice.id, { name: 'Sand and Spice: a Dune club', description: 'We read slowly and argue loudly about ecology, empire and religion.', capacity: 6, currentBookId: dune.id });
+  const c2 = await s.clubs.createClub(alice.id, { name: 'Gothic Thursdays', description: 'Manderley, moors and unreliable narrators.', capacity: 2, currentBookId: rebecca.id });
+  const c3 = await s.clubs.createClub(carol.id, { name: 'A very long club name that keeps going to test how the layout wraps on a narrow phone screen', capacity: 4 });
+  await s.memberships.join(carol.id, c2.id);
+  await s.memberships.join(bob.id, c1.id);
   const day = 86400000;
-  s.meetings.createMeeting(alice.id, c1.id, { startsAt: new Date(Date.now() + 3 * day).toISOString(), placeOrLink: 'Library, reading room 2', topic: 'Chapters 1 to 5', questions: ['Is Paul a hero?', 'What is the spice?', 'Why the desert?'], tags: ['themes', 'history'] });
+  await s.meetings.createMeeting(alice.id, c1.id, { startsAt: new Date(Date.now() + 3 * day).toISOString(), placeOrLink: 'Library, reading room 2', topic: 'Chapters 1 to 5', questions: ['Is Paul a hero?', 'What is the spice?', 'Why the desert?'], tags: ['themes', 'history'] });
 
   let sessionUser = null;
   const override = {};
@@ -68,27 +68,27 @@ async function main() {
     if (u === '/auth/logout') { sessionUser = null; return [204, null]; }
     if (!sessionUser) throw new AppError(401, 'Please sign in to continue.');
     const id = sessionUser.id;
-    if (u === '/me') return [200, s.auth.getUser(id)];
-    if (u === '/clubs' && method === 'GET') return [200, s.clubs.listOpenClubs()];
-    if (u === '/clubs' && method === 'POST') return [201, s.clubs.createClub(id, body)];
-    if (u === '/books') return [201, s.clubs.createBook(id, body)];
-    if (u === '/me/clubs') return [200, s.memberships.myClubs(id)];
-    if (u === '/me/hosted-clubs') return [200, s.clubs.listHostedClubs(id)];
-    if (u === '/me/meetings') return [200, s.meetings.listUpcomingForUser(id)];
-    if (u === '/me/calendar') return [200, s.meetings.listCalendar(id)];
+    if (u === '/me') return [200, await s.auth.getUser(id)];
+    if (u === '/clubs' && method === 'GET') return [200, await s.clubs.listOpenClubs()];
+    if (u === '/clubs' && method === 'POST') return [201, await s.clubs.createClub(id, body)];
+    if (u === '/books') return [201, await s.clubs.createBook(id, body)];
+    if (u === '/me/clubs') return [200, await s.memberships.myClubs(id)];
+    if (u === '/me/hosted-clubs') return [200, await s.clubs.listHostedClubs(id)];
+    if (u === '/me/meetings') return [200, await s.meetings.listUpcomingForUser(id)];
+    if (u === '/me/calendar') return [200, await s.meetings.listCalendar(id)];
     if ((m = u.match(/^\/clubs\/(\d+)$/))) {
-      if (method === 'GET') return [200, s.clubs.getClub(+m[1])];
-      if (method === 'PUT') return [200, s.clubs.updateClub(id, +m[1], body)];
-      if (method === 'DELETE') { s.clubs.deleteClub(id, +m[1]); return [204, null]; }
+      if (method === 'GET') return [200, await s.clubs.getClub(+m[1])];
+      if (method === 'PUT') return [200, await s.clubs.updateClub(id, +m[1], body)];
+      if (method === 'DELETE') { await s.clubs.deleteClub(id, +m[1]); return [204, null]; }
     }
-    if ((m = u.match(/^\/clubs\/(\d+)\/members$/))) return [201, s.memberships.join(id, +m[1])];
-    if ((m = u.match(/^\/clubs\/(\d+)\/members\/(\d+)$/))) { s.memberships.leave(id, +m[1], +m[2]); return [204, null]; }
+    if ((m = u.match(/^\/clubs\/(\d+)\/members$/))) return [201, await s.memberships.join(id, +m[1])];
+    if ((m = u.match(/^\/clubs\/(\d+)\/members\/(\d+)$/))) { await s.memberships.leave(id, +m[1], +m[2]); return [204, null]; }
     if ((m = u.match(/^\/clubs\/(\d+)\/meetings$/))) {
-      if (method === 'GET') return [200, s.meetings.listForClub(id, +m[1])];
-      return [201, s.meetings.createMeeting(id, +m[1], body)];
+      if (method === 'GET') return [200, await s.meetings.listForClub(id, +m[1])];
+      return [201, await s.meetings.createMeeting(id, +m[1], body)];
     }
     if ((m = u.match(/^\/clubs\/(\d+)\/meeting-suggestions$/))) return [200, await s.assistant.suggest(id, +m[1], body?.notes)];
-    if ((m = u.match(/^\/meetings\/(\d+)$/))) { s.meetings.deleteMeeting(id, +m[1]); return [204, null]; }
+    if ((m = u.match(/^\/meetings\/(\d+)$/))) { await s.meetings.deleteMeeting(id, +m[1]); return [204, null]; }
     return [404, { error: 'That address does not exist.' }];
   };
 
@@ -257,6 +257,7 @@ async function main() {
   check('signing out: the safe choice has the focus', await page.evaluate(() => document.activeElement.textContent === 'Stay signed in'));
   await shot('16-sign-out-confirm');
   await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog', { state: 'detached', timeout: 2000 }).catch(() => {}); // the dialog removes itself on its close event
   check('signing out: Esc cancels and the visitor stays signed in', (await page.locator('dialog').count()) === 0 && (await page.locator('nav .who').count()) === 1);
   const urlBefore = page.url();
   await page.click('nav button:has-text("Sign out")');

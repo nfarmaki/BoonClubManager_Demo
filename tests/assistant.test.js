@@ -31,7 +31,7 @@ function logs() {
 
 async function withClub(client, extra = {}) {
   const ctx = await setup();
-  const club = ctx.s.clubs.createClub(ctx.alice.id, { name: 'Test club', capacity: 5 });
+  const club = await ctx.s.clubs.createClub(ctx.alice.id, { name: 'Test club', capacity: 5 });
   const logger = logs();
   const assistant = discussionAssistant({ clubs: ctx.s.clubs, client, logger, ...extra });
   return { ...ctx, club, assistant, logger };
@@ -104,7 +104,7 @@ test('AC-23 with no model client (no API key) the manual fallback is returned', 
 test('AC-24 asking for a draft saves nothing: no meeting exists until the host saves one', async () => {
   const { db, assistant, alice, club } = await withClub(fakeClient(GOOD));
   await assistant.suggest(alice.id, club.id, NOTES);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM meetings').get().n, 0);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM meetings')).n, 0);
 });
 
 test('AC-25 only the host can ask for a draft; others get 403, unknown clubs 404, and the model is never called', async () => {
@@ -136,11 +136,11 @@ test('AC-42 logs record only the outcome and duration, never the notes or the mo
 });
 
 test('AC-19 createServices wires the assistant with whichever client and logger it is given, or the defaults', async () => {
-  const wired = createServices({ db: openDb(), hasher: fakeHasher, logger: logs(), modelClient: fakeClient(GOOD) });
+  const wired = createServices({ db: await openDb(), hasher: fakeHasher, logger: logs(), modelClient: fakeClient(GOOD) });
   const host = await wired.auth.register({ email: 'h@example.com', password: 'password-1' });
-  const club = wired.clubs.createClub(host.id, { name: 'Wired', capacity: 2 });
+  const club = await wired.clubs.createClub(host.id, { name: 'Wired', capacity: 2 });
   assert.equal((await wired.assistant.suggest(host.id, club.id, NOTES)).source, 'model');
 
-  const defaults = createServices({ db: openDb(), hasher: fakeHasher });
+  const defaults = createServices({ db: await openDb(), hasher: fakeHasher });
   assert.equal(typeof defaults.assistant.suggest, 'function');
 });

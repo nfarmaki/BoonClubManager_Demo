@@ -92,7 +92,7 @@ The server grew out of Exercise 1: the protocol loop is the same, and the two Ex
 
 ## Architecture
 
-Request path: browser script → `routes/` (HTTP only) → `services/` (rules, authorization, transactions) → `data/` (SQL) → database. The MCP server is a second caller of the same services. The model client is injected into `services/discussionAssistant`. Joining a club checks capacity and inserts the membership in one transaction, with the primary key on (user_id, club_id) as the last defence against a double join.
+Request path: browser script → `routes/` (HTTP only) → `services/` (rules, authorization, transactions) → `data/` (SQL) → database. The MCP server is a second caller of the same services. The model client is injected into `services/discussionAssistant`. Joining a club checks capacity and inserts the membership in one transaction that also locks the club's row (SQLite serialises writers instead), with the primary key on (user_id, club_id) as the last defence against a double join. Every database call is asynchronous behind one small interface (`get`, `all`, `run`, `exec`, `transaction`), with a SQLite driver for local work and a PostgreSQL driver for the deployment; each dialect has its own numbered migrations. Browser sessions are stored in the database, not in memory.
 
 ## Acceptance criteria
 
@@ -177,12 +177,14 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - [AC-41] When Google is unreachable, returns an invalid ID token, or is not configured, the user gets a readable error (502 or 503) and password sign-in still works.
 - [AC-38] A bad id, malformed JSON, an unknown address or an unexpected server error returns a JSON body with a readable sentence, and a 500 never contains a stack trace or internal detail.
 - [AC-39] Signing out ends the session, and a protected route then returns 401.
-- [AC-37] Migrations are applied once, in order, each inside a transaction; running them again changes nothing and a failed transaction rolls back completely.
+- [AC-37] Migrations are applied once, in order, each inside a transaction; running them again changes nothing and a failed transaction rolls back completely, and work queued behind a transaction waits for it.
+- [AC-60] A signed-in session is kept in the database: a new server process on the same database still knows it, an expired or unknown session is not honoured, and expired rows are swept out.
+- [AC-62] The same services run on PostgreSQL: `?` placeholders become `$1, $2, ...`, a transaction uses one connection, commits or rolls back and always gives the connection back, and `DATABASE_URL` selects PostgreSQL while its absence selects a local SQLite file.
 
 ## Spec vs result
 
 - **Passed:** the MCP server (five club tools beside the two Exercise 1 tools, AC-26 to AC-28 and AC-43 to AC-47, and the Exercise 1 check 12/12); the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
-- **Missed or reinterpreted:** AC-13 is tested on SQLite, where `BEGIN IMMEDIATE` serialises writers; on PostgreSQL the same guarantee needs a row lock (`SELECT ... FOR UPDATE` on the club) inside the transaction.
+- **Missed or reinterpreted:** AC-13 is tested on SQLite, where writers are serialised. On PostgreSQL the same guarantee comes from `SELECT ... FOR UPDATE` on the club inside the transaction; that SQL and the PostgreSQL driver (AC-62) are tested against a fake pool, and have not yet run against a real PostgreSQL server.
 - **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
 - **Changed after real use:** the first model name I chose (`gemini-2.5-flash`) answered 404 for a new API key, and the larger `gemini-flash-latest` was too slow for the 8 second limit (503 and timeout). `gemini-flash-lite-latest` returned valid questions and tags for real notes; the fallback message appeared correctly for each failure.
 - **Passed (UI):** AC-29 to AC-33, AC-53, AC-54, AC-58 and AC-59 and the UI checklist, by `node tools/ui-check.js` (57 checks in headless Chromium against the real services and a fake model, plus the contrast and token tests AC-51 and AC-52 in `npm test`). These ran on a stand-in server, not on the Express app, and not in a real person's browser.

@@ -24,13 +24,13 @@ module.exports = function authRoutes({ auth }) {
     res.status(204).end();
   });
 
-  router.get('/me', requireAuth, (req, res) => {
-    res.json(auth.getUser(req.userId));
+  router.get('/me', requireAuth, async (req, res) => {
+    res.json(await auth.getUser(req.userId));
   });
 
   // A token for the MCP server (or another client). It is returned once and acts as the signed-in user only.
-  router.post('/me/tokens', requireAuth, (req, res) => {
-    res.status(201).json(auth.createToken(req.userId));
+  router.post('/me/tokens', requireAuth, async (req, res) => {
+    res.status(201).json(await auth.createToken(req.userId));
   });
 
   return router;

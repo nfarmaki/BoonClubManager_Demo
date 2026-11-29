@@ -42,7 +42,7 @@ module.exports = function discussionAssistantService({ clubs, client, timeoutMs 
   return {
     // Returns a draft for the host to edit. It never saves anything: the host saves the meeting.
     async suggest(actorId, clubId, notes) {
-      clubs.getClubAsHost(actorId, clubId);
+      await clubs.getClubAsHost(actorId, clubId);
       const text = nonEmptyString(notes, 'Notes');
       if (text.length > MAX_NOTES_LENGTH) throw badRequest(`Notes are too long (at most ${MAX_NOTES_LENGTH} characters).`);
       if (!client) {

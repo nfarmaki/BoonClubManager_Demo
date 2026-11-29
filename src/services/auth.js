@@ -14,19 +14,19 @@ module.exports = function authService({ db, repos, hasher, now }) {
   return {
     // A token acts as exactly one user and has no more rights than that user. The raw token is
     // shown once; only its hash is stored.
-    createToken(userId) {
+    async createToken(userId) {
       const token = `bcm_${crypto.randomBytes(32).toString('hex')}`;
       const expiresAt = new Date(now().getTime() + TOKEN_LIFETIME_MS).toISOString();
-      repos.tokens.insert(db, { tokenHash: hashToken(token), userId, expiresAt });
+      await repos.tokens.insert(db, { tokenHash: hashToken(token), userId, expiresAt });
       return { token, expiresAt };
     },
 
-    userForToken(token) {
-      const row = typeof token === 'string' && token !== '' ? repos.tokens.findByHash(db, hashToken(token)) : undefined;
+    async userForToken(token) {
+      const row = typeof token === 'string' && token !== '' ? await repos.tokens.findByHash(db, hashToken(token)) : undefined;
       if (!row || Date.parse(row.expires_at) <= now().getTime()) {
         throw unauthorized('The access token is missing, invalid or expired.');
       }
-      return publicUser(repos.users.findById(db, row.user_id));
+      return publicUser(await repos.users.findById(db, row.user_id));
     },
 
     async register({ email, password, displayName }) {
@@ -35,41 +35,41 @@ module.exports = function authService({ db, repos, hasher, now }) {
       if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
         throw badRequest(`Password must be at least ${MIN_PASSWORD} characters.`);
       }
-      if (repos.users.findByEmail(db, address)) throw conflict('An account with this e-mail already exists.');
-      const id = repos.users.insert(db, {
+      if (await repos.users.findByEmail(db, address)) throw conflict('An account with this e-mail already exists.');
+      const id = await repos.users.insert(db, {
         email: address,
         passwordHash: await hasher.hash(password),
         displayName: displayName?.trim() || address.split('@')[0],
       });
-      return publicUser(repos.users.findById(db, id));
+      return publicUser(await repos.users.findById(db, id));
     },
 
     async login({ email, password }) {
-      const user = typeof email === 'string' ? repos.users.findByEmail(db, email.trim().toLowerCase()) : undefined;
+      const user = typeof email === 'string' ? await repos.users.findByEmail(db, email.trim().toLowerCase()) : undefined;
       const ok = Boolean(user?.password_hash) && (await hasher.verify(String(password), user.password_hash));
       if (!ok) throw unauthorized('Invalid email or password.');
       return publicUser(user);
     },
 
     // Who is behind a session? A session whose user no longer exists is no session.
-    getUser(id) {
-      const user = repos.users.findById(db, id);
+    async getUser(id) {
+      const user = await repos.users.findById(db, id);
       if (!user) throw unauthorized('Please sign in to continue.');
       return publicUser(user);
     },
 
     // One person, one account: link by e-mail only when the provider says the address is verified.
-    signInWithProvider({ provider, subject, email, emailVerified, displayName }) {
-      const known = repos.users.findIdentity(db, provider, subject);
-      if (known) return publicUser(repos.users.findById(db, known.user_id));
+    async signInWithProvider({ provider, subject, email, emailVerified, displayName }) {
+      const known = await repos.users.findIdentity(db, provider, subject);
+      if (known) return publicUser(await repos.users.findById(db, known.user_id));
       if (!emailVerified) throw forbidden('The provider has not verified this e-mail address.');
       const address = email.trim().toLowerCase();
-      const existing = repos.users.findByEmail(db, address);
+      const existing = await repos.users.findByEmail(db, address);
       const userId = existing
         ? existing.id
-        : repos.users.insert(db, { email: address, passwordHash: null, displayName: displayName || address.split('@')[0] });
-      repos.users.insertIdentity(db, userId, provider, subject);
-      return publicUser(repos.users.findById(db, userId));
+        : await repos.users.insert(db, { email: address, passwordHash: null, displayName: displayName || address.split('@')[0] });
+      await repos.users.insertIdentity(db, userId, provider, subject);
+      return publicUser(await repos.users.findById(db, userId));
     },
   };
 };

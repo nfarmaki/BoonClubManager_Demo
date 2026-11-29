@@ -12,7 +12,7 @@ const fakeHasher = {
 const NOW = new Date('2026-12-01T10:00:00.000Z');
 
 async function setup() {
-  const db = openDb(':memory:');
+  const db = await openDb(':memory:');
   const services = createServices({ db, hasher: fakeHasher, now: () => NOW });
   const alice = await services.auth.register({ email: 'alice@example.com', password: 'password-1', displayName: 'Alice' });
   const bob = await services.auth.register({ email: 'bob@example.com', password: 'password-2', displayName: 'Bob' });

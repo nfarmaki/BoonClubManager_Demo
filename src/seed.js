@@ -49,7 +49,7 @@ const CLUBS = [
 
 async function seed({ db, services: s, now = () => new Date() }) {
   const emails = READERS.map(([email]) => email);
-  if (repos.users.findByEmail(db, emails[0])) return { seeded: false, password: DEMO_PASSWORD, emails };
+  if (await repos.users.findByEmail(db, emails[0])) return { seeded: false, password: DEMO_PASSWORD, emails };
 
   const today = now();
   // A time on the Nth day from today, in UTC so the data is the same wherever it is seeded.
@@ -61,14 +61,14 @@ async function seed({ db, services: s, now = () => new Date() }) {
   }
 
   for (const [host, name, description, [title, author], capacity, members, meetings] of CLUBS) {
-    const book = s.clubs.createBook(users[host].id, { title, author });
-    const club = s.clubs.createClub(users[host].id, { name, description, capacity, currentBookId: book.id });
-    for (const member of members) s.memberships.join(users[member].id, club.id);
+    const book = await s.clubs.createBook(users[host].id, { title, author });
+    const club = await s.clubs.createClub(users[host].id, { name, description, capacity, currentBookId: book.id });
+    for (const member of members) await s.memberships.join(users[member].id, club.id);
     for (const [days, topic, placeOrLink, questions, tags] of meetings) {
       const meeting = { startsAt: at(days), topic, placeOrLink, questions, tags };
       // The API refuses meetings in the past; a history of earlier meetings goes in directly.
-      if (days < 0) repos.meetings.insert(db, { clubId: club.id, ...meeting });
-      else s.meetings.createMeeting(users[host].id, club.id, meeting);
+      if (days < 0) await repos.meetings.insert(db, { clubId: club.id, ...meeting });
+      else await s.meetings.createMeeting(users[host].id, club.id, meeting);
     }
   }
   return { seeded: true, password: DEMO_PASSWORD, emails };

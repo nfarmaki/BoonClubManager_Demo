@@ -33,13 +33,13 @@ function talk(env, messages) {
 test('AC-47 the real MCP server process answers as the user who owns MCP_TOKEN and as nobody else', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bookclub-mcp-'));
   const file = path.join(dir, 'test.db');
-  const db = openDb(file);
+  const db = await openDb(file);
   const s = createServices({ db, hasher: fakeHasher, logger: { info() {}, error() {} } });
   const host = await s.auth.register({ email: 'host@example.com', password: 'password-1' });
   const bob = await s.auth.register({ email: 'bob@example.com', password: 'password-2' });
-  const club = s.clubs.createClub(host.id, { name: 'Process club', capacity: 3 });
-  s.memberships.join(bob.id, club.id);
-  const { token } = s.auth.createToken(bob.id);
+  const club = await s.clubs.createClub(host.id, { name: 'Process club', capacity: 3 });
+  await s.memberships.join(bob.id, club.id);
+  const { token } = await s.auth.createToken(bob.id);
   db.close();
 
   const ask = (id, name, args = {}) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });

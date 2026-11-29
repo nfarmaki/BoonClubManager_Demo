@@ -8,16 +8,11 @@
 // The token is checked on every tool call, so an expired or revoked token stops working at once.
 
 const readline = require('node:readline');
-const fs = require('node:fs');
-const path = require('node:path');
 const { createMcpHandler } = require('../src/mcp/protocol');
 const { createProjectTools } = require('../src/mcp/tools');
-const { openDb } = require('../src/data/db');
+const { connect } = require('../src/data/connect');
 const { createServices } = require('../src/services');
 const lectureTools = require('./lectures');
-
-const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'bookclub.db');
-fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 
 // The MCP server never registers or signs anyone in, so it gets a hasher that refuses to run.
 const noPasswords = {
@@ -25,11 +20,16 @@ const noPasswords = {
   verify: () => { throw new Error('The MCP server does not handle passwords.'); },
 };
 const toStderr = { info: (line) => console.error(line), error: (line) => console.error(line) };
-const services = createServices({ db: openDb(dbFile), hasher: noPasswords, logger: toStderr });
+// The database opens in the background; messages that arrive meanwhile wait for it (see `queue` below).
+let services;
+const ready = connect().then((db) => {
+  services = createServices({ db, hasher: noPasswords, logger: toStderr });
+});
 
 const projectTools = createProjectTools({
-  services,
-  authenticate: () => services.auth.userForToken(process.env.MCP_TOKEN).id,
+  // Services are read at call time, after the database is ready.
+  services: { get clubs() { return services.clubs; }, get memberships() { return services.memberships; }, get meetings() { return services.meetings; } },
+  authenticate: async () => (await services.auth.userForToken(process.env.MCP_TOKEN)).id,
 });
 
 const handle = createMcpHandler({
@@ -43,7 +43,7 @@ function send(reply) {
 }
 
 // Messages are answered one at a time, in the order they arrive.
-let queue = Promise.resolve();
+let queue = ready;
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   queue = queue.then(async () => {
     let msg;

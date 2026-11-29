@@ -26,10 +26,10 @@ module.exports = function meetingsService({ db, repos, clubs, now }) {
     };
   }
 
-  function getMeetingAsHost(actorId, meetingId) {
-    const meeting = repos.meetings.findById(db, meetingId);
+  async function getMeetingAsHost(actorId, meetingId) {
+    const meeting = await repos.meetings.findById(db, meetingId);
     if (!meeting) throw notFound('Meeting not found.');
-    clubs.getClubAsHost(actorId, meeting.club_id);
+    await clubs.getClubAsHost(actorId, meeting.club_id);
     return meeting;
   }
 
@@ -38,42 +38,42 @@ module.exports = function meetingsService({ db, repos, clubs, now }) {
   return {
     getMeetingAsHost,
 
-    createMeeting(actorId, clubId, input) {
-      clubs.getClubAsHost(actorId, clubId);
+    async createMeeting(actorId, clubId, input) {
+      await clubs.getClubAsHost(actorId, clubId);
       const { time, fields } = parseMeetingInput(input);
       if (time <= now().getTime()) throw badRequest('A meeting must start in the future.');
-      const id = repos.meetings.insert(db, { clubId, ...fields });
-      return present(repos.meetings.findById(db, id));
+      const id = await repos.meetings.insert(db, { clubId, ...fields });
+      return present(await repos.meetings.findById(db, id));
     },
 
-    updateMeeting(actorId, meetingId, input) {
-      getMeetingAsHost(actorId, meetingId);
+    async updateMeeting(actorId, meetingId, input) {
+      await getMeetingAsHost(actorId, meetingId);
       const { fields } = parseMeetingInput(input);
-      repos.meetings.update(db, meetingId, fields);
-      return present(repos.meetings.findById(db, meetingId));
+      await repos.meetings.update(db, meetingId, fields);
+      return present(await repos.meetings.findById(db, meetingId));
     },
 
-    deleteMeeting(actorId, meetingId) {
-      getMeetingAsHost(actorId, meetingId);
-      repos.meetings.remove(db, meetingId);
+    async deleteMeeting(actorId, meetingId) {
+      await getMeetingAsHost(actorId, meetingId);
+      await repos.meetings.remove(db, meetingId);
     },
 
     // A club's meetings are for its host and its members only.
-    listForClub(actorId, clubId) {
-      const club = clubs.getClub(clubId);
-      if (club.host_id !== actorId && !repos.memberships.exists(db, actorId, clubId)) {
+    async listForClub(actorId, clubId) {
+      const club = await clubs.getClub(clubId);
+      if (club.host_id !== actorId && !(await repos.memberships.exists(db, actorId, clubId))) {
         throw forbidden('Only the host and the members can see this club\'s meetings.');
       }
-      return repos.meetings.listForClub(db, clubId).map(present);
+      return (await repos.meetings.listForClub(db, clubId)).map(present);
     },
 
     // The calendar: past and future meetings of the clubs this user hosts or belongs to.
-    listCalendar(actorId) {
-      return repos.meetings.listCalendar(db, actorId).map(present);
+    async listCalendar(actorId) {
+      return (await repos.meetings.listCalendar(db, actorId)).map(present);
     },
 
-    listUpcomingForUser(actorId) {
-      return repos.meetings.listUpcomingForUser(db, actorId, now().toISOString()).map(present);
+    async listUpcomingForUser(actorId) {
+      return (await repos.meetings.listUpcomingForUser(db, actorId, now().toISOString())).map(present);
     },
   };
 };
