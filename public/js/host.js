@@ -43,14 +43,15 @@ export async function hostFormScreen(ctx, id) {
 
 function clubForm(ctx, club) {
   const maxCapacity = ctx.config.maxCapacity;
+  const limits = ctx.config.limits ?? {}; // the page stops typing at the limits the server enforces
   const message = h('div', {});
-  const name = field('Club name', textInput({ required: true, autocomplete: 'off', value: club?.name ?? '' }));
-  const description = field('What is it about?', (fid) => h('textarea', { id: fid, rows: '3' }, club?.description ?? ''), 'Optional. A sentence or two for people deciding whether to join.');
+  const name = field('Club name', textInput({ required: true, autocomplete: 'off', maxlength: limits.clubName, value: club?.name ?? '' }));
+  const description = field('What is it about?', (fid) => h('textarea', { id: fid, rows: '3', maxlength: limits.clubDescription }, club?.description ?? ''), 'Optional. A sentence or two for people deciding whether to join.');
   const capacity = field('Member limit', (fid, hint) =>
     h('input', { type: 'number', id: fid, min: '1', max: String(maxCapacity), step: '1', required: true, inputmode: 'numeric', 'aria-describedby': hint, value: club?.capacity ?? '' }),
   `How many people can join, you not included. Up to ${maxCapacity}.`);
-  const title = field('Current book', textInput({ autocomplete: 'off', value: club?.book_title ?? '' }), 'Title. Leave title and author empty for no book yet.');
-  const author = field('Author', textInput({ autocomplete: 'off', value: club?.book_author ?? '' }));
+  const title = field('Current book', textInput({ autocomplete: 'off', maxlength: limits.bookTitle, value: club?.book_title ?? '' }), 'Title. Leave title and author empty for no book yet.');
+  const author = field('Author', textInput({ autocomplete: 'off', maxlength: limits.bookAuthor, value: club?.book_author ?? '' }));
   const save = h('button', { class: 'button', type: 'submit' }, club ? 'Save changes' : 'Create club');
 
   return h('form', {
@@ -133,14 +134,15 @@ function meetingsSection(ctx, club) {
 }
 
 function meetingForm(ctx, club, onSaved) {
+  const limits = ctx.config.limits ?? {};
   const message = h('div', {});
   const suggestStatus = h('div', {});
   const when = field('Date and time', (fid) => h('input', { type: 'datetime-local', id: fid, required: true }));
-  const place = field('Place or link', textInput({ required: true, autocomplete: 'off' }), 'A room, an address or a video link.');
-  const topic = field('Topic', textInput({ required: true, autocomplete: 'off' }), 'For example: chapters 1 to 5.');
+  const place = field('Place or link', textInput({ required: true, autocomplete: 'off', maxlength: limits.meetingPlace }), 'A room, an address or a video link.');
+  const topic = field('Topic', textInput({ required: true, autocomplete: 'off', maxlength: limits.meetingTopic }), 'For example: chapters 1 to 5.');
   const notes = field('Notes for question ideas', (fid, hint) => h('textarea', { id: fid, rows: '4', 'aria-describedby': hint }),
     'Optional. Paste a blurb or chapter notes. Only this text is sent to the model, and nothing is saved until you save the meeting.');
-  const questions = [1, 2, 3].map((n) => field(`Question ${n}`, textInput({ autocomplete: 'off' })));
+  const questions = [1, 2, 3].map((n) => field(`Question ${n}`, textInput({ autocomplete: 'off', maxlength: limits.question })));
   const boxes = ctx.config.tags.map((tag) => {
     const fid = uid('tag');
     const input = h('input', { type: 'checkbox', id: fid, value: tag });

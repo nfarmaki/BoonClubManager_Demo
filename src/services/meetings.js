@@ -1,7 +1,7 @@
 'use strict';
 
 const { badRequest, forbidden, notFound } = require('../errors');
-const { TAGS } = require('../constants');
+const { TAGS, LIMITS, MAX_MEETING_YEARS_AHEAD } = require('../constants');
 const { nonEmptyString } = require('./validate');
 
 const MAX_QUESTIONS = 10;
@@ -11,13 +11,19 @@ module.exports = function meetingsService({ db, repos, clubs, now }) {
   function parseMeetingInput(input) {
     const time = Date.parse(input.startsAt);
     if (Number.isNaN(time)) throw badRequest('Start time must be a valid date and time.');
-    const topic = nonEmptyString(input.topic, 'Topic');
-    const placeOrLink = nonEmptyString(input.placeOrLink, 'Place or link');
+    if (time > now().getTime() + MAX_MEETING_YEARS_AHEAD * 365 * 24 * 3600 * 1000) {
+      throw badRequest('A meeting can be at most two years ahead.');
+    }
+    const topic = nonEmptyString(input.topic, 'Topic', LIMITS.meetingTopic);
+    const placeOrLink = nonEmptyString(input.placeOrLink, 'Place or link', LIMITS.meetingPlace);
     const questions = input.questions ?? [];
     const tags = input.tags ?? [];
     const questionsOk =
       Array.isArray(questions) && questions.length <= MAX_QUESTIONS && questions.every((q) => typeof q === 'string' && q.trim() !== '');
     if (!questionsOk) throw badRequest('Questions must be a list of non-empty texts.');
+    if (questions.some((q) => q.trim().length > LIMITS.question)) {
+      throw badRequest(`Each question must be at most ${LIMITS.question} characters.`);
+    }
     const tagsOk = Array.isArray(tags) && tags.length <= MAX_TAGS && tags.every((t) => TAGS.includes(t));
     if (!tagsOk) throw badRequest('Tags must be at most 2 from the allowed list.');
     return {

@@ -191,6 +191,11 @@ Every database call is asynchronous behind one small interface (`get`, `all`, `r
 - [AC-37] Migrations are applied once, in order, each inside a transaction; running them again changes nothing and a failed transaction rolls back completely, and work queued behind a transaction waits for it.
 - [AC-60] A signed-in session is kept in the database: a new server process on the same database still knows it, an expired or unknown session is not honoured, and expired rows are swept out.
 - [AC-62] The same services run on PostgreSQL: `?` placeholders become `$1, $2, ...`, a transaction uses one connection, commits or rolls back and always gives the connection back, and `DATABASE_URL` selects PostgreSQL while its absence selects a local SQLite file.
+- [AC-63] Every text has a length limit (club name 100, description 1000, book title 200, author 100, meeting topic and place 200, a question 300, display name 60, e-mail 254, password 72 bytes); a longer one is refused with 400 and a sentence naming the limit, and text exactly at the limit is accepted. The forms stop typing at the same limits.
+- [AC-64] An e-mail must look like name@domain.tld, and a display name that is not text is refused with 400 instead of crashing.
+- [AC-65] Two registrations for the same e-mail at the same moment give one account and one 409; any other database failure is still reported as a failure.
+- [AC-66] A meeting more than two years ahead is refused with 400, on create and on edit.
+- [AC-67] An id larger than 2147483647 (a PostgreSQL integer) is refused as not valid over HTTP and in the MCP tools, instead of reaching the database.
 
 ## Spec vs result
 

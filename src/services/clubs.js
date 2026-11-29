@@ -2,12 +2,15 @@
 
 const { badRequest, forbidden, notFound, conflict } = require('../errors');
 const { nonEmptyString } = require('./validate');
-const { MAX_CAPACITY } = require('../constants');
+const { MAX_CAPACITY, LIMITS } = require('../constants');
 
 module.exports = function clubsService({ db, repos }) {
   async function parseClubInput(input) {
-    const name = nonEmptyString(input.name, 'Club name');
+    const name = nonEmptyString(input.name, 'Club name', LIMITS.clubName);
     const description = typeof input.description === 'string' ? input.description.trim() : '';
+    if (description.length > LIMITS.clubDescription) {
+      throw badRequest(`Description must be at most ${LIMITS.clubDescription} characters.`);
+    }
     if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > MAX_CAPACITY) {
       throw badRequest(`Capacity must be a whole number from 1 to ${MAX_CAPACITY}.`);
     }
@@ -44,8 +47,8 @@ module.exports = function clubsService({ db, repos }) {
     getClubAsHost,
 
     async createBook(actorId, input) {
-      const title = nonEmptyString(input.title, 'Book title');
-      const author = nonEmptyString(input.author, 'Author');
+      const title = nonEmptyString(input.title, 'Book title', LIMITS.bookTitle);
+      const author = nonEmptyString(input.author, 'Author', LIMITS.bookAuthor);
       const id = await repos.books.insert(db, { title, author, createdBy: actorId });
       return repos.books.findById(db, id);
     },

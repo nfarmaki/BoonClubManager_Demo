@@ -1,6 +1,7 @@
 'use strict';
 
 const { badRequest, unauthorized, AppError } = require('../errors');
+const { MAX_ID } = require('../constants');
 
 // Route helpers. Routes only translate HTTP to service calls: no rules and no SQL live here.
 
@@ -12,7 +13,7 @@ function requireAuth(req, res, next) {
 
 function idParam(value, name = 'id') {
   const id = Number(value);
-  if (!Number.isInteger(id) || id < 1) throw badRequest(`The ${name} in the address is not valid.`);
+  if (!Number.isInteger(id) || id < 1 || id > MAX_ID) throw badRequest(`The ${name} in the address is not valid.`);
   return id;
 }
 

@@ -1,9 +1,10 @@
 'use strict';
 
 const { badRequest } = require('../errors');
+const { MAX_ID } = require('../constants');
 
 function clubIdArg(args) {
-  if (!Number.isInteger(args.clubId) || args.clubId < 1) throw badRequest('clubId must be a whole number of 1 or more.');
+  if (!Number.isInteger(args.clubId) || args.clubId < 1 || args.clubId > MAX_ID) throw badRequest(`clubId must be a whole number from 1 to ${MAX_ID}.`);
   return args.clubId;
 }
 

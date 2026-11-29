@@ -112,11 +112,11 @@ test('AC-43 a missing, invalid or expired token makes every tool return a 401 to
 
 test('AC-26 a bad clubId is a 400 tool error and the service is not reached', async () => {
   const { handle } = await world();
-  for (const clubId of [undefined, 'one', 1.5, 0, -3]) {
+  for (const clubId of [undefined, 'one', 1.5, 0, -3, 2147483648]) {
     const reply = await call(handle, 'join_club', { clubId });
-    assert.equal(textOf(reply), 'Error 400: clubId must be a whole number of 1 or more.');
+    assert.equal(textOf(reply), 'Error 400: clubId must be a whole number from 1 to 2147483647.');
   }
-  assert.equal(textOf(await call(handle, 'leave_club', {})), 'Error 400: clubId must be a whole number of 1 or more.');
+  assert.equal(textOf(await call(handle, 'leave_club', {})), 'Error 400: clubId must be a whole number from 1 to 2147483647.');
 });
 
 test('AC-46 the protocol: initialize, a notification, unknown methods and tools, missing arguments', async () => {

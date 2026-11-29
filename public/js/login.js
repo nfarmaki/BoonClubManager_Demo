@@ -6,10 +6,11 @@ export function loginScreen(ctx) {
   let creating = false;
   const message = h('div', {});
 
-  const name = field('Your name', (id) => h('input', { type: 'text', id, name: 'name', autocomplete: 'name' }), 'Optional. Other members see this.');
-  const email = field('E-mail', (id) => h('input', { type: 'email', id, name: 'email', autocomplete: 'email', required: true }));
+  const limits = ctx.config.limits ?? {};
+  const name = field('Your name', (id) => h('input', { type: 'text', id, name: 'name', autocomplete: 'name', maxlength: limits.displayName }), 'Optional. Other members see this.');
+  const email = field('E-mail', (id) => h('input', { type: 'email', id, name: 'email', autocomplete: 'email', required: true, maxlength: limits.email }));
   const password = field('Password', (id, hint) =>
-    h('input', { type: 'password', id, name: 'password', autocomplete: 'current-password', required: true, 'aria-describedby': hint }),
+    h('input', { type: 'password', id, name: 'password', autocomplete: 'current-password', required: true, maxlength: limits.passwordBytes, 'aria-describedby': hint }),
   'At least 8 characters when you create an account.');
 
   const signInTab = h('button', { class: 'button', type: 'button', 'aria-pressed': 'true', onclick: () => setMode(false) }, 'Sign in');

@@ -11,7 +11,7 @@ const REPO = path.join(__dirname, '..');
 const { openDb } = require(`${REPO}/src/data/db`);
 const { createServices } = require(`${REPO}/src/services`);
 const { AppError } = require(`${REPO}/src/errors`);
-const { TAGS, MAX_CAPACITY } = require(`${REPO}/src/constants`);
+const { TAGS, MAX_CAPACITY, LIMITS } = require(`${REPO}/src/constants`);
 const { chromium } = require('playwright');
 
 const hasher = { hash: async (p) => `h:${p}`, verify: async (p, h) => h === `h:${p}` };
@@ -62,7 +62,7 @@ async function main() {
   const api = async (method, url, body) => {
     const u = url.replace(/^\/api/, '').split('?')[0];
     let m;
-    if (u === '/config') return [200, { google: false, tags: TAGS, maxCapacity: MAX_CAPACITY }];
+    if (u === '/config') return [200, { google: false, tags: TAGS, maxCapacity: MAX_CAPACITY, limits: LIMITS }];
     if (u === '/auth/login') { const user = await s.auth.login(body); sessionUser = user; return [200, user]; }
     if (u === '/auth/register') { const user = await s.auth.register(body); sessionUser = user; return [201, user]; }
     if (u === '/auth/logout') { sessionUser = null; return [204, null]; }
@@ -313,6 +313,7 @@ async function main() {
   await page.click('button:has-text("Create club")');
   check('the member limit has a maximum of 50: the field says so and 51 is refused with a sentence', (await page.getAttribute('input[type=number]', 'max')) === '50' && (await page.textContent('.notice--error')) === 'Enter a member limit from 1 to 50.');
   await page.fill('input[type=number]', '5');
+  check('the club form stops typing at the text limits (name 100, description 1000)', (await page.getAttribute('label:has-text("Club name") + input', 'maxlength')) === '100' && (await page.getAttribute('textarea', 'maxlength')) === '1000');
   await page.fill('label:has-text("Current book") + .hint + input', 'Odes');
   await page.click('button:has-text("Create club")');
   check('half a book is refused with a sentence', (await page.textContent('.notice--error')).includes('both the book title and the author'));

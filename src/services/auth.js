@@ -3,8 +3,12 @@
 const { badRequest, unauthorized, forbidden, conflict } = require('../errors');
 const crypto = require('node:crypto');
 const { nonEmptyString } = require('./validate');
+const { LIMITS } = require('../constants');
+const { isUniqueViolation } = require('../data/errors');
 
 const MIN_PASSWORD = 8;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_TAKEN = 'An account with this e-mail already exists.';
 const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
 const publicUser = (u) => ({ id: u.id, email: u.email, displayName: u.display_name });
@@ -30,17 +34,33 @@ module.exports = function authService({ db, repos, hasher, now }) {
     },
 
     async register({ email, password, displayName }) {
-      const address = nonEmptyString(email, 'E-mail').toLowerCase();
-      if (!address.includes('@')) throw badRequest('Enter a valid e-mail address.');
+      const address = nonEmptyString(email, 'E-mail', LIMITS.email).toLowerCase();
+      if (!EMAIL_SHAPE.test(address)) throw badRequest('Enter a valid e-mail address.');
       if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
         throw badRequest(`Password must be at least ${MIN_PASSWORD} characters.`);
       }
-      if (await repos.users.findByEmail(db, address)) throw conflict('An account with this e-mail already exists.');
-      const id = await repos.users.insert(db, {
-        email: address,
-        passwordHash: await hasher.hash(password),
-        displayName: displayName?.trim() || address.split('@')[0],
-      });
+      if (Buffer.byteLength(password) > LIMITS.passwordBytes) {
+        throw badRequest(`Password must be at most ${LIMITS.passwordBytes} bytes long (about that many characters; accented letters and emoji count extra).`);
+      }
+      let name = '';
+      if (displayName !== undefined && displayName !== null) {
+        if (typeof displayName !== 'string') throw badRequest('Display name must be text.');
+        name = displayName.trim();
+        if (name.length > LIMITS.displayName) throw badRequest(`Display name must be at most ${LIMITS.displayName} characters.`);
+      }
+      if (await repos.users.findByEmail(db, address)) throw conflict(EMAIL_TAKEN);
+      let id;
+      try {
+        id = await repos.users.insert(db, {
+          email: address,
+          passwordHash: await hasher.hash(password),
+          displayName: name || address.split('@')[0].slice(0, LIMITS.displayName),
+        });
+      } catch (error) {
+        // Two requests for the same e-mail can both pass the check above; the database has the last word.
+        if (isUniqueViolation(error)) throw conflict(EMAIL_TAKEN);
+        throw error;
+      }
       return publicUser(await repos.users.findById(db, id));
     },
 
@@ -67,7 +87,7 @@ module.exports = function authService({ db, repos, hasher, now }) {
       const existing = await repos.users.findByEmail(db, address);
       const userId = existing
         ? existing.id
-        : await repos.users.insert(db, { email: address, passwordHash: null, displayName: displayName || address.split('@')[0] });
+        : await repos.users.insert(db, { email: address, passwordHash: null, displayName: (displayName || address.split('@')[0]).slice(0, LIMITS.displayName) });
       await repos.users.insertIdentity(db, userId, provider, subject);
       return publicUser(await repos.users.findById(db, userId));
     },
