@@ -56,11 +56,28 @@ export function loginScreen(ctx) {
     ? h('a', { class: 'button button--quiet', href: '/api/auth/google' }, 'Continue with Google')
     : h('p', { class: 'small muted' }, "Google sign-in isn't set up on this server. Use your e-mail and password.");
 
-  const content = h('div', { class: 'stack' },
-    h('div', { class: 'page-title' },
-      h('h1', { tabindex: '-1' }, 'Welcome to the reading room'),
-      h('p', { class: 'lede' }, 'Sign in to join a book club or run your own.')),
+  const card = h('section', { class: 'card', 'aria-labelledby': 'card-title' },
+    h('h2', { id: 'card-title', class: 'card__title' }, "Your reader's card"),
+    h('p', { class: 'small muted' }, 'Sign in, or create a card in a few seconds.'),
     form,
-    h('div', { class: 'stack-tight' }, h('h2', { class: 'small muted' }, 'Or use your Google account'), google));
+    h('div', { class: 'card__alt stack-tight' }, h('h3', { class: 'small muted' }, 'Or use your Google account'), google));
+
+  // A shelf of spines, drawn with CSS. It is decoration only, so screen readers skip it.
+  const shelf = h('ul', { class: 'books', 'aria-hidden': 'true' }, Array.from({ length: 11 }, () => h('li', { class: 'books__spine' })));
+
+  const facts = [
+    ['Join a circle', 'Browse clubs that still have a place free and join with one click.'],
+    ['Run your own', 'Set the member limit, choose the book and schedule every meeting.'],
+    ['Start the conversation', 'Paste your notes and get discussion questions you can edit before you save.'],
+  ];
+
+  const content = h('div', { class: 'welcome' },
+    h('div', { class: 'welcome__intro stack' },
+      h('div', { class: 'stack-tight' },
+        h('h1', { class: 'welcome__title', tabindex: '-1' }, 'Welcome to the reading room'),
+        h('p', { class: 'lede' }, 'Sign in to join a book club or run your own.')),
+      shelf,
+      h('ul', { class: 'facts' }, facts.map(([title, text]) => h('li', {}, h('strong', {}, title), h('span', { class: 'muted' }, text))))),
+    card);
   return { title: 'Sign in', content };
 }
