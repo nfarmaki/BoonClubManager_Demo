@@ -45,7 +45,7 @@ Users are readers who join reading circles and hosts who run them. Any signed-in
 
 ## The model feature
 
-- Model: Gemini through the Gemini API (`gemini-2.5-flash`, text in, text out), called only by the server-side `discussionAssistant` service, never by a route handler.
+- Model: Gemini through the Gemini API (`gemini-flash-lite-latest`, an alias for Google's current fast Flash-Lite model, text in, text out; it can be changed with the `MODEL_NAME` setting without touching code), called only by the server-side `discussionAssistant` service, never by a route handler.
 - Why this model: it has a free tier, an account already exists from the course setup, and structured JSON output makes the result easy to validate. The feature only needs short text generation, so a small fast model is enough.
 - Input: when scheduling a meeting the host selects **Suggest questions** and sends only the pasted blurb or notes plus the fixed tag list. No names, e-mails, ids or club data are sent.
 - Output: exactly 3 discussion questions and up to 2 theme tags. The host sees them in editable fields and must click **Save meeting** before anything is stored.
@@ -184,5 +184,6 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - **Passed:** the MCP server (five club tools beside the two Exercise 1 tools, AC-26 to AC-28 and AC-43 to AC-47, and the Exercise 1 check 12/12); the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
 - **Missed or reinterpreted:** AC-13 is tested on SQLite, where `BEGIN IMMEDIATE` serialises writers; on PostgreSQL the same guarantee needs a row lock (`SELECT ... FOR UPDATE` on the club) inside the transaction.
 - **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
+- **Changed after real use:** the first model name I chose (`gemini-2.5-flash`) answered 404 for a new API key, and the larger `gemini-flash-latest` was too slow for the 8 second limit (503 and timeout). `gemini-flash-lite-latest` returned valid questions and tags for real notes; the fallback message appeared correctly for each failure.
 - **Passed (UI):** AC-29 to AC-33, AC-53, AC-54, AC-58 and AC-59 and the UI checklist, by `node tools/ui-check.js` (57 checks in headless Chromium against the real services and a fake model, plus the contrast and token tests AC-51 and AC-52 in `npm test`). These ran on a stand-in server, not on the Express app, and not in a real person's browser.
 - **Remaining scope:** a real Google sign-in against a registered OAuth client (the flow and its tests exist, but have only run against a fake Google), the model feature's screen (its service, route and fake-client tests exist, AC-19 to AC-25 and AC-42, but it has not yet run against the real Gemini API), a person walking the whole keyboard flow in a real browser and a real phone, the Express-served pages (AC-48 to AC-50 over HTTP have not run here), deployment, and the secret scan (AC-35).

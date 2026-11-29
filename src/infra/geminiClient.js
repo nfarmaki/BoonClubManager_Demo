@@ -18,7 +18,7 @@ function buildPrompt(notes, tags) {
 
 // The real model client. The key travels in a header, never in the URL, and error messages
 // carry only a short code, so neither the key nor the user's notes can end up in a log.
-function createGeminiClient({ apiKey, model = 'gemini-2.5-flash', fetchImpl = fetch, timeoutMs = TIMEOUT_MS }) {
+function createGeminiClient({ apiKey, model = 'gemini-flash-lite-latest', fetchImpl = fetch, timeoutMs = TIMEOUT_MS }) {
   return {
     async generate({ notes, tags }) {
       const res = await fetchImpl(`${ENDPOINT}/${model}:generateContent`, {
