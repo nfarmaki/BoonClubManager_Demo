@@ -199,6 +199,7 @@ Every database call is asynchronous behind one small interface (`get`, `all`, `r
 - [AC-68] Five failed sign-ins for one account from one address block further attempts for it from that address for 15 minutes, with a 429 and a sentence that says how long; 20 failures from one address block that address for every account. Other accounts and other addresses are not affected, and a good sign-in clears the account's count.
 - [AC-69] A password longer than 72 bytes (what bcrypt reads) is treated as wrong at sign-in without being hashed, and with the real hasher a 72-byte password works.
 - [AC-70] Two first-time Google sign-ins for the same person at the same moment give one account, one identity and the same user; a duplicate-key error while linking is retried once and any other error is reported.
+- [AC-71] Clubs I host shows a summary (clubs hosted, members in all, next meeting), and every club on the shelf lists carries its book cover and either its next meeting or a sentence saying none is scheduled; club lists show two columns when there is room and one on a phone.
 
 ## Spec vs result
 

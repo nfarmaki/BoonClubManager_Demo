@@ -1,7 +1,7 @@
-import { h, field, textInput, uid, announce } from './dom.js';
+import { h, field, textInput, uid, announce, formatWhen } from './dom.js';
 import { api, messageOf } from './api.js';
 import { loadInto, emptyView, notice, loadingView } from './views.js';
-import { clubRow, meetingCard, actionButton } from './shared.js';
+import { clubRow, meetingCard, actionButton, stats } from './shared.js';
 
 // "Host": the clubs I run.
 export function hostScreen() {
@@ -13,9 +13,27 @@ export function hostScreen() {
     h('div', {}, h('a', { class: 'button', href: '#/host/new' }, 'Start a new club')),
     slot);
 
-  loadInto(slot, () => api('GET', '/me/hosted-clubs'), (clubs) => {
+  const shortDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+  const load = async () => {
+    const [clubs, calendar] = await Promise.all([api('GET', '/me/hosted-clubs'), api('GET', '/me/calendar')]);
+    return { clubs, mine: calendar.filter((m) => m.role === 'host' && new Date(m.starts_at) > new Date()) };
+  };
+  loadInto(slot, load, ({ clubs, mine }) => {
     if (clubs.length === 0) return emptyView("You don't host a club yet", 'Start one and members can join it right away.');
-    return h('ul', { class: 'shelf' }, clubs.map((club) => clubRow(club, h('a', { class: 'button button--quiet', href: `#/host/${club.id}` }, 'Manage'))));
+    // The calendar is in date order, so the first meeting found for a club is its next one.
+    const next = new Map();
+    for (const meeting of mine) if (!next.has(meeting.club_id)) next.set(meeting.club_id, meeting);
+    const noteFor = (club) => {
+      const meeting = next.get(club.id);
+      return h('p', { class: `shelf__next${meeting ? '' : ' muted'}` }, meeting ? `Next meeting: ${formatWhen(meeting.starts_at)}, ${meeting.topic}` : 'No meeting scheduled yet.');
+    };
+    return h('div', { class: 'stack' },
+      stats([
+        [clubs.length, clubs.length === 1 ? 'Club I host' : 'Clubs I host'],
+        [clubs.reduce((sum, club) => sum + club.member_count, 0), 'Members in all'],
+        [mine.length ? shortDate.format(new Date(mine[0].starts_at)) : '—', 'Next meeting'],
+      ]),
+      h('ul', { class: 'shelf' }, clubs.map((club) => clubRow(club, h('a', { class: 'button button--quiet', href: `#/host/${club.id}` }, 'Manage'), noteFor(club)))));
   });
   return { title: 'Clubs I host', content };
 }

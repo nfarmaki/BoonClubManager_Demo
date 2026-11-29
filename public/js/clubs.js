@@ -132,9 +132,7 @@ export function mineScreen(ctx) {
       return emptyView("You haven't joined a club yet", 'Browse the open clubs and pick one that suits you.',
         h('a', { class: 'button', href: '#/clubs' }, 'Browse open clubs'));
     }
-    return h('div', { class: 'stack' },
-      stats([[clubs.length, 'Clubs joined']]),
-      h('ul', { class: 'shelf' }, clubs.map((club) => clubRow(club, leaveClub(club, ctx.user, refresh)))));
+    return h('ul', { class: 'shelf' }, clubs.map((club) => clubRow(club, leaveClub(club, ctx.user, refresh))));
   };
 
   const renderMeetings = (calendar) => {

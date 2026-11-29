@@ -152,11 +152,17 @@ main {
 }
 
 /* The shelf: each club is a book with a spine */
-.shelf { list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
+/* Two to a row when there is room, one on a phone */
+.shelf, .meetings {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
+  gap: var(--space-4);
+}
 
 .shelf__item {
   display: grid;
-  grid-template-columns: var(--spine-width) minmax(0, 1fr);
+  grid-template-columns: var(--cover-width) minmax(0, 1fr);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
@@ -173,10 +179,38 @@ main {
 .shelf__body {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
   padding: var(--space-4);
   min-width: 0;
 }
+
+/* The book's cover, small, on the left of each club */
+.mini-cover {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2);
+  box-shadow: inset var(--space-1) 0 0 var(--color-bg);
+}
+.mini-cover__label {
+  width: 100%;
+  padding: var(--space-2);
+  text-align: center;
+  line-height: 1.25;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-accent);
+}
+.mini-cover__title {
+  font-size: var(--text-sm);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.shelf__next { font-size: var(--text-sm); }
 
 .shelf__text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 
@@ -290,7 +324,6 @@ fieldset { border: var(--border-width) solid var(--color-border); border-radius:
 }
 
 /* Meetings */
-.meetings { list-style: none; display: flex; flex-direction: column; gap: var(--space-3); }
 .meeting {
   display: flex;
   flex-direction: column;
@@ -392,9 +425,10 @@ fieldset { border: var(--border-width) solid var(--color-border); border-radius:
 
 @media (min-width: 48em) {
   .wrap { padding-inline: var(--space-5); }
-  .shelf__body { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; }
-  .shelf__text { flex: 1 1 18rem; }
   .welcome { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--space-7); align-items: start; }
+  /* An empty page puts its shelf beside the words, so the room is not left dark */
+  .state--empty { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-7); align-items: center; justify-items: start; padding: var(--space-6); }
+  .state--empty .books { grid-row: 1 / span 4; --shelf-scale: 0.8; max-width: calc(var(--space-7) * 10); margin-bottom: 0; }
 }
 
 /* Figures, seats and club rows */

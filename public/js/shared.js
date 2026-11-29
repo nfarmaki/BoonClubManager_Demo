@@ -69,17 +69,24 @@ export const leaveClub = (club, user, onDone) =>
     },
   });
 
-// One club on the shelf. `control` is whatever the screen offers for it (join, leave, manage).
-export function clubRow(club, control) {
+// The book's cover, small. The book is also named in words beside it, so this is decoration.
+const miniCover = (club) =>
+  h('div', { class: `mini-cover ${spineClass(club.id)}`, 'aria-hidden': 'true' },
+    h('div', { class: 'mini-cover__label' }, h('p', { class: 'mini-cover__title' }, club.book_title || 'No book yet')));
+
+// One club on the shelf. `control` is whatever the screen offers for it (join, leave, manage);
+// `note` is an optional line under the seats, such as the next meeting.
+export function clubRow(club, control, note = null) {
   return h('li', { class: 'shelf__item' },
-    h('span', { class: spineClass(club.id), 'aria-hidden': 'true' }),
+    miniCover(club),
     h('div', { class: 'shelf__body' },
       h('div', { class: 'shelf__text' },
         h('h2', { class: 'shelf__title' }, h('a', { href: `#/clubs/${club.id}` }, club.name)),
         h('p', { class: 'book' }, bookLine(club)),
         club.description ? h('p', { class: 'shelf__about' }, club.description) : null,
         h('p', { class: 'small muted' }, `Hosted by ${club.host_name}`),
-        h('div', { class: 'shelf__seats' }, seats(club), h('span', { class: 'small muted' }, placesText(club)))),
+        h('div', { class: 'shelf__seats' }, seats(club), h('span', { class: 'small muted' }, placesText(club))),
+        note),
       control));
 }
 

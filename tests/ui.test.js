@@ -44,6 +44,7 @@ const criteria = [
   ['AC-54', 'the sign-in form refuses an e-mail with no @ sign and says what to fix'],
   ['AC-58', 'the calendar shows a month grid or a list, states the role in text, and My shelf shows the next meeting'],
   ['AC-59', 'the open clubs list can be searched and says so when nothing matches'],
+  ['AC-71', 'the host page shows a summary and every club has its cover and next-meeting line'],
 ];
 
 for (const [id, what] of criteria) {

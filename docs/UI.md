@@ -85,3 +85,8 @@ The model feature working and failing:
 
 ![Model thinking](screenshots/11-model-thinking.png)
 ![Model failure](screenshots/13-model-failure.png)
+
+The shelf lists with covers, two to a row on a wide screen, and the host page with its summary:
+
+![My shelf](screenshots/08-my-shelf-1280.png)
+![Clubs I host](screenshots/09-host-list-1280.png)

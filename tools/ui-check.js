@@ -23,6 +23,7 @@ const acFor = (name) => {
   if (/^signing out/.test(name)) return 'AC-53';
   if (/^(calendar|my shelf:)/.test(name)) return 'AC-58';
   if (/^search/.test(name)) return 'AC-59';
+  if (/^host list:/.test(name)) return 'AC-71';
   if (/^sign-in: an e-mail/.test(name)) return 'AC-54';
   if (/^(loading state|empty state|network failure|Try again)/.test(name)) return 'AC-29';
   if (/^a refused join/.test(name)) return 'AC-30';
@@ -270,6 +271,11 @@ async function main() {
   await page.fill('input[type=email]', 'alice@example.com'); await page.fill('input[type=password]', 'password-1'); await page.keyboard.press('Enter');
   await page.waitForSelector('.shelf');
   await page.goto(`${base}/#/host`); await page.waitForSelector('.shelf');
+  check('host list: a summary of clubs, members and the next meeting, a cover and a next-meeting line on every club',
+    (await page.locator('.stats .stat').count()) === 3 && (await page.textContent('.stats')).includes('Members in all')
+    && (await page.locator('.shelf__item .mini-cover').count()) === (await page.locator('.shelf__item').count())
+    && (await page.locator('.shelf__next').count()) === (await page.locator('.shelf__item').count())
+    && (await page.textContent('.shelf')).includes('No meeting scheduled yet.'));
   await acrossWidths('09-host-list', 'host list');
   await page.goto(`${base}/#/host/1`); await page.waitForSelector('form');
   await acrossWidths('10-host-form', 'host club form');

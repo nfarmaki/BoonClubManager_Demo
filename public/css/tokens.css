@@ -60,7 +60,9 @@
   --focus-offset: 2px;
 
   /* Layout */
-  --page-width: 60rem;
+  --page-width: 72rem;
+  --card-min: 24rem;
+  --cover-width: 6.5rem;
   --measure: 62ch;
   --touch-min: 2.75rem;
   --spine-width: 0.875rem;
