@@ -92,7 +92,18 @@ The server grew out of Exercise 1: the protocol loop is the same, and the two Ex
 
 ## Architecture
 
-Request path: browser script → `routes/` (HTTP only) → `services/` (rules, authorization, transactions) → `data/` (SQL) → database. The MCP server is a second caller of the same services. The model client is injected into `services/discussionAssistant`. Joining a club checks capacity and inserts the membership in one transaction that also locks the club's row (SQLite serialises writers instead), with the primary key on (user_id, club_id) as the last defence against a double join. Every database call is asynchronous behind one small interface (`get`, `all`, `run`, `exec`, `transaction`), with a SQLite driver for local work and a PostgreSQL driver for the deployment; each dialect has its own numbered migrations. Browser sessions are stored in the database, not in memory.
+Request path: browser script → `routes/` (HTTP only) → `services/` (rules, authorization, transactions) → `data/` (SQL) → database. The MCP server is a second caller of the same services, and the model client is injected into `services/discussionAssistant`.
+
+One request traced, "join a club" (`POST /api/clubs/7/members`):
+
+1. `public/js/shared.js` calls `api('POST', '/clubs/7/members')`; the browser sends the session cookie.
+2. `src/app.js` runs express-session, which loads the session from the `sessions` table (`src/infra/sessionStore.js`), and the JSON body parser.
+3. `src/routes/clubs.js` runs `requireAuth` from `src/routes/http.js` (no session means 401), reads `req.userId` and the club id, and calls `memberships.join(userId, clubId)`. It holds no rules.
+4. `src/services/memberships.js` opens `db.transaction`, reads the club with its row locked (`clubs.getClubForUpdate`), refuses a repeat join or a full club with 409, and inserts the membership. The primary key on (user_id, club_id) is the last defence against a double join.
+5. `src/data/repos.js` is the only place with SQL; `src/data/db.js` or `pgDriver.js` runs it on SQLite locally or PostgreSQL in the deployment, numbering `?` into `$1, $2` for PostgreSQL.
+6. A rule broken in step 4 is an `AppError` with a status; `errorHandler` in `src/routes/http.js` turns it into `{ "error": "..." }` and the screen shows that sentence. The MCP tool `join_club` calls the same `memberships.join` and reports the same message.
+
+Every database call is asynchronous behind one small interface (`get`, `all`, `run`, `exec`, `transaction`), with a SQLite driver for local work and a PostgreSQL driver for the deployment; each dialect has its own numbered migrations, and `connect()` picks the driver from `DATABASE_URL`. Browser sessions are stored in the database, not in memory.
 
 ## Acceptance criteria
 

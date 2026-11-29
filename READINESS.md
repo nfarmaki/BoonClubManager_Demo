@@ -1,0 +1,91 @@
+# Readiness: Book Club Manager
+
+Written 2026-11-30. Each claim says how it was checked, and what has not been checked is listed under known gaps.
+
+## Live URL
+
+`https://book-club-manager-mlt7.onrender.com` (also in `course.json`). Render runs the app from the `Dockerfile` on its free plan; Neon holds the PostgreSQL database.
+
+- Check it: open `/health`; it answers `{"status":"ok"}`. Then open `/`, register an account and join a club.
+- `node checks/ex4.mjs` makes the same request and reads the page title.
+- A free Render service sleeps after about 15 minutes without a visit and needs up to a minute to wake, so open the address a few minutes before presenting.
+- How I checked: opened `/health` in my own browser and got `{"status":"ok"}`; registered and signed in on the public site and signed in with Google (test user).
+
+## Environment variables
+
+Real values live only in Render's dashboard. The repository holds `.env.example` with placeholders.
+
+| Variable | What it is for | Set on Render |
+| --- | --- | --- |
+| `NODE_ENV` | `production` turns on secure cookies and refuses the demo seed | yes |
+| `DATABASE_URL` | Neon connection string; without it the app uses a local SQLite file | yes |
+| `SESSION_SECRET` | signs the session cookie; the app refuses to start in production without it | yes |
+| `PUBLIC_BASE_URL` | the site's own address, used to build the Google redirect address | yes |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in; the button is hidden when either is missing | yes |
+| `GEMINI_API_KEY` | the model feature; without it the manual fallback shows | yes |
+| `MODEL_NAME` | optional; overrides the default `gemini-flash-lite-latest` | no |
+| `MCP_TOKEN` | session token the MCP server acts as; used on my computer, not by the website | no |
+| `PORT` | set by Render | automatic |
+
+- How I checked: `node checks/ex2.mjs` confirms `.env.example` lists the app's variables and that no secret is committed; I also searched the files and the whole git history for key and password patterns and found none.
+
+## What happens when things fail
+
+| Failure | What the person sees | Why |
+| --- | --- | --- |
+| Model slow, down, rate-limited or invalid output | "Suggestions are unavailable. Write the questions yourself." and the typed notes stay | 8 second timeout, fallback in `discussionAssistant`; AC-19 to AC-25 |
+| Rule broken (full club, not the host, bad input) | a sentence from the server, never JSON | `AppError` messages shown by the screens; AC-30 |
+| Network drops | an error state with a Try again button that recovers | AC-29 |
+| Unexpected server error | "Something went wrong on our side. Please try again."; details only in the log | `errorHandler` |
+| Render service asleep | the first request takes up to a minute | free tier |
+| Server restarts or redeploys | people stay signed in | sessions are stored in the database (AC-60) |
+
+- How I checked: failures forced in the browser check (`node tools/ui-check.js`: dropped connection, 500, refused join, model failure) and in the unit tests; the real Gemini API produced the fallback for a 404, a 503 and a timeout during development.
+
+## The four states of one screen
+
+The open clubs list: loading (a placeholder while the list is held back), empty (says what the list is for and what to do), error (a sentence and Try again), success (shelf of clubs with seats and search). Screenshots: `docs/screenshots/03-clubs-loading.png`, `05-clubs-empty-380.png`, `06-clubs-error-380.png`, `04-clubs-success-380.png`; all of them are embedded in `docs/UI.md`.
+
+- How I checked: `node tools/ui-check.js` forces each state in headless Chromium (AC-29), run through `tests/ui.test.js`.
+
+## Request waterfall
+
+The page is plain HTML, one stylesheet pair and nine small JavaScript modules, with no framework and no images, so a first visit is: the HTML, `tokens.css`, `app.css`, nine module files, then `/api/config` and `/api/me`, then the data for the screen. All of it comes from one origin (the Content Security Policy allows nothing else), so there is one connection and no third-party request.
+
+- Not measured yet: I have not captured the browser's Network tab on the public site, so there are no timings here (see known gaps).
+
+## Security
+
+- Passwords are stored as bcrypt hashes (AC-1); login errors do not say which half was wrong.
+- The session cookie is `httpOnly`, `sameSite=lax` and `secure` in production; Express trusts Render's proxy so the secure flag works. Sessions expire after seven days and are kept in the database.
+- Content Security Policy allows only the site's own scripts and styles; also `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and no `X-Powered-By`.
+- Authorization is in the service layer, so the web API and the MCP tools cannot disagree (AC-5, AC-7, AC-8 and AC-47). A request body is limited to 100 KB.
+- A Google sign-in links to an existing account only when Google says the e-mail is verified (AC-3, AC-4).
+- All SQL uses placeholders; the interface turns `?` into `$1, $2` for PostgreSQL.
+- How I checked: the tests named above, `node checks/ex2.mjs`, a search of the tree and history for secret patterns, and reading `src/app.js`.
+
+## Known gaps, ranked by risk
+
+1. **The PostgreSQL SQL and driver have not run against a real PostgreSQL server in tests.** They are tested against a fake pool (AC-62), but the public site does run on Neon and registering, joining and the Google sign-in worked there by hand. A last-place race on Postgres (AC-13) is protected by a row lock that I have not stress-tested.
+2. **No rate limit on sign-in.** Someone can try passwords as fast as the server answers. Fix: a small per-address limiter.
+3. **`/health` does not check the database**, so it says "ok" when only the web server is up.
+4. **The request waterfall and page speed on the public site are not measured**, and the keyboard flow has been checked in headless Chromium and not yet by a person on a real browser and phone.
+5. **The demo accounts share one published password.** They exist only if the seed was run against the public database; remove them or change the password if that matters.
+6. **Free-tier limits:** Render sleeps when idle; Neon's free plan and the Gemini free tier have usage limits and their data-handling terms apply to what is sent.
+7. **Logging is plain text to Render's log;** there is no alerting.
+
+## Model feature in production
+
+- What leaves the app: only the notes text the host pasted and the fixed list of tags, sent to Google's Gemini API from the server. Names, e-mails, ids, club data, passwords and session tokens are never sent, and the logs record only the outcome and duration of a call, never the text.
+- Model: `gemini-flash-lite-latest`, a Google alias that may point to a different model over time; the 8 second timeout and the validation keep the feature safe when it does.
+- What happens when the provider is down: timeout, 429, 5xx, an empty answer or output that fails validation all give the manual fallback; the meeting can still be saved by hand. Logged outcomes: `no-key`, `http-404`, `http-503`, `http-429`, `timeout`, `empty`, `invalid-or-error`.
+- Cost of one call: about 300 tokens in (a pasted blurb, the tag list and instructions) and at most about 300 tokens out (three questions of up to 200 characters, up to two tags, JSON). At Google's published paid-tier list price for Gemini 3.5 Flash-Lite, $0.30 per million input tokens and $2.50 per million output tokens (price seen in search results on 2026-11-30), that is about $0.00009 plus $0.00075, so under 0.1 cent per call. The project uses the free tier, so it costs nothing so far. Thinking tokens, if the model uses them, count as output and would raise the figure.
+- Still to confirm before the defence: that `gemini-flash-lite-latest` currently points to that model, the exact output price on the provider's pricing page (it was not visible to me in full), and the free tier's data-use terms.
+- How I checked: the live feature worked against the real API with real notes (Hamlet), and the fallback appeared for each real failure; the unit tests use a fake client (AC-19 to AC-25, AC-42).
+
+## MCP server in production
+
+- The MCP server (`npm run mcp`) is not part of the public website. It runs on my computer, speaks the protocol over standard input and output, and connects to the same database as the app through the same service functions.
+- Who may call its tools: only the holder of `MCP_TOKEN`, a session token created from the web API for one user; only its hash is stored (AC-44) and it expires after 30 days. Every tool call acts as that user and can do exactly what that user may do (join and leave clubs, list their clubs and meetings); a missing, wrong or expired token is refused with a 401 message, and nobody else's data is reachable (AC-26 to AC-28, AC-43 to AC-47).
+- To point it at the public data, set `DATABASE_URL` to the Neon string in the environment of the process that starts the server.
+- How I checked: `tests/mcpProcess.test.js` starts the real server process and calls it as the token's owner and as nobody; `node checks/ex3.mjs` finds at least three project tools that call the service layer.
