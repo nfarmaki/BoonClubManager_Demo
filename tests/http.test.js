@@ -54,7 +54,7 @@ test('AC-68 five wrong passwords over HTTP block the account with a 429 and a se
     const blocked = await c.call('POST', '/api/auth/login', { email: 'alice@example.com', password: 'password-1' });
     assert.equal(blocked.status, 429);
     assert.match(blocked.body.error, /Too many sign-in attempts/);
-    assert.equal((await new Client(base).call('POST', '/api/auth/login', { email: 'bob@example.com', password: 'password-2' })).status, 200);
+    assert.equal((await new Client(base).call('POST', '/api/auth/login', { email: 'bob@example.com', password: 'password-1' })).status, 200);
   }));
 
 test('AC-2 the right password signs in on a fresh session', () =>
