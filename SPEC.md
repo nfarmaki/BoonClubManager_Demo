@@ -154,6 +154,7 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - [AC-51] Every text colour pair in the design tokens has a contrast ratio of at least 4.5:1, and every border and focus ring at least 3:1, measured with `tools/contrast.js`.
 - [AC-52] Stylesheets use design tokens only: no colour value outside `tokens.css` and no raw length in `app.css`.
 - [AC-53] Signing out asks for confirmation first; Esc or "Stay signed in" keeps the session and only "Yes, sign out" ends it.
+- [AC-54] The sign-in form refuses an e-mail with no @ sign with a sentence that says what to fix, and puts the focus back on the e-mail field.
 
 ### UI
 

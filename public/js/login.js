@@ -36,6 +36,11 @@ export function loginScreen(ctx) {
         message.replaceChildren(notice('Enter your e-mail and your password.', 'error'));
         return;
       }
+      if (!email.input.value.includes('@')) {
+        message.replaceChildren(notice('That e-mail has no @ sign. Check it looks like name@example.com.', 'error'));
+        email.input.focus();
+        return;
+      }
       submit.disabled = true;
       submit.textContent = creating ? 'Creating account…' : 'Signing in…';
       try {

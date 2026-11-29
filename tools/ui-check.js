@@ -21,6 +21,7 @@ const results = [];
 const acFor = (name) => {
   if (/^no horizontal scroll/.test(name)) return 'AC-32';
   if (/^signing out/.test(name)) return 'AC-53';
+  if (/^sign-in: an e-mail/.test(name)) return 'AC-54';
   if (/^(loading state|empty state|network failure|Try again)/.test(name)) return 'AC-29';
   if (/^a refused join/.test(name)) return 'AC-30';
   if (/model|suggest/i.test(name)) return 'AC-31';
@@ -142,6 +143,11 @@ async function main() {
   await page.keyboard.press('Tab'); // skip link
   const skip = await page.evaluate(() => document.activeElement.className);
   check('first Tab stop is the skip link', skip.includes('skip-link'));
+  await page.fill('input[type=email]', 'bob!example.com'); await page.fill('input[type=password]', 'whatever1');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('.notice--error');
+  check('sign-in: an e-mail without an @ says what to fix', (await page.textContent('.notice--error')).includes('no @ sign') && (await page.evaluate(() => document.activeElement.type === 'email')));
+  await page.fill('input[type=email]', ''); await page.fill('input[type=password]', '');
   await page.focus('input[type=email]');
   await page.keyboard.type('bob@example.com');
   await page.keyboard.press('Tab');
