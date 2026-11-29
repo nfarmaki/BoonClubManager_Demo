@@ -16,6 +16,25 @@ function idParam(value, name = 'id') {
   return id;
 }
 
+// A fresh session id on every sign-in, so a session id planted before login is useless afterwards.
+function startSession(req, userId) {
+  return new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+      if (err) return reject(err);
+      req.session.userId = userId;
+      return req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
+    });
+  });
+}
+
+function endSession(req) {
+  return new Promise((resolve, reject) => req.session.destroy((err) => (err ? reject(err) : resolve())));
+}
+
+function saveSession(req) {
+  return new Promise((resolve, reject) => req.session.save((err) => (err ? reject(err) : resolve())));
+}
+
 function apiNotFound(req, res) {
   res.status(404).json({ error: 'That address does not exist.' });
 }
@@ -32,4 +51,4 @@ function errorHandler(logger) {
   };
 }
 
-module.exports = { requireAuth, idParam, apiNotFound, errorHandler };
+module.exports = { requireAuth, idParam, startSession, endSession, saveSession, apiNotFound, errorHandler };

@@ -1,22 +1,7 @@
 'use strict';
 
 const express = require('express');
-const { requireAuth } = require('./http');
-
-// A fresh session id on every sign-in, so a session id planted before login is useless afterwards.
-function startSession(req, userId) {
-  return new Promise((resolve, reject) => {
-    req.session.regenerate((err) => {
-      if (err) return reject(err);
-      req.session.userId = userId;
-      return req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
-    });
-  });
-}
-
-function endSession(req) {
-  return new Promise((resolve, reject) => req.session.destroy((err) => (err ? reject(err) : resolve())));
-}
+const { requireAuth, startSession, endSession } = require('./http');
 
 module.exports = function authRoutes({ auth }) {
   const router = express.Router();
