@@ -133,7 +133,8 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - [AC-22] A client timeout, a 429 or a provider error returns the manual fallback and the request still succeeds.
 - [AC-23] A missing API key returns the manual fallback without calling the client.
 - [AC-24] A generated draft is not stored until the host saves the meeting.
-- [AC-25] Only the host of a club can request a draft for that club's meeting.
+- [AC-25] Only the host of a club can request a draft for that club's meeting; others get 403 and the model is never called. Empty or over-long notes are rejected with 400.
+- [AC-42] Logs of a model call record only the outcome and duration, never the pasted notes or the model's answer; the API key travels in a header and never appears in a URL or body.
 
 ### MCP server
 
@@ -164,4 +165,4 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - **Passed:** the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
 - **Missed or reinterpreted:** AC-13 is tested on SQLite, where `BEGIN IMMEDIATE` serialises writers; on PostgreSQL the same guarantee needs a row lock (`SELECT ... FOR UPDATE` on the club) inside the transaction.
 - **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
-- **Remaining scope:** a real Google sign-in against a registered OAuth client (the flow and its tests exist, but have only run against a fake Google), the model feature (AC-19 to AC-25), the MCP tools (AC-26 to AC-28), the UI (AC-29 to AC-33), deployment, and the secret scan (AC-35).
+- **Remaining scope:** a real Google sign-in against a registered OAuth client (the flow and its tests exist, but have only run against a fake Google), the model feature's screen (its service, route and fake-client tests exist, AC-19 to AC-25 and AC-42, but it has not yet run against the real Gemini API), the MCP tools (AC-26 to AC-28), the UI (AC-29 to AC-33), deployment, and the secret scan (AC-35).

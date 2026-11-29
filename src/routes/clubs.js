@@ -3,7 +3,7 @@
 const express = require('express');
 const { requireAuth, idParam } = require('./http');
 
-module.exports = function clubRoutes({ clubs, memberships, meetings }) {
+module.exports = function clubRoutes({ clubs, memberships, meetings, assistant }) {
   const router = express.Router();
   router.use(requireAuth);
 
@@ -31,6 +31,10 @@ module.exports = function clubRoutes({ clubs, memberships, meetings }) {
 
   router.post('/clubs/:id/meetings', (req, res) => {
     res.status(201).json(meetings.createMeeting(req.userId, idParam(req.params.id), req.body ?? {}));
+  });
+  // A draft for the host to edit; nothing is saved here.
+  router.post('/clubs/:id/meeting-suggestions', async (req, res) => {
+    res.json(await assistant.suggest(req.userId, idParam(req.params.id), req.body?.notes));
   });
   router.put('/meetings/:id', (req, res) => {
     res.json(meetings.updateMeeting(req.userId, idParam(req.params.id), req.body ?? {}));

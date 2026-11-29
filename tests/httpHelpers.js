@@ -5,10 +5,10 @@ const { createServices } = require('../src/services');
 const { createApp } = require('../src/app');
 const { fakeHasher, NOW } = require('./helpers');
 
-const silent = { error() {} };
+const silent = { info() {}, error() {} };
 
-async function start(overrides = {}, google = null) {
-  const services = { ...createServices({ db: openDb(), hasher: fakeHasher, now: () => NOW }), ...overrides };
+async function start(overrides = {}, google = null, modelClient = null) {
+  const services = { ...createServices({ db: openDb(), hasher: fakeHasher, modelClient, logger: silent, now: () => NOW }), ...overrides };
   const app = createApp({ services, sessionSecret: 'test-secret', google, logger: silent });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
@@ -56,8 +56,8 @@ class Client {
   }
 }
 
-async function withServer(fn, overrides, google) {
-  const { base, close } = await start(overrides, google);
+async function withServer(fn, overrides, google, modelClient) {
+  const { base, close } = await start(overrides, google, modelClient);
   try {
     await fn(base);
   } finally {

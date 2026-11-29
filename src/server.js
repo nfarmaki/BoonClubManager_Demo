@@ -7,6 +7,7 @@ const { createServices } = require('./services');
 const { createApp } = require('./app');
 const hasher = require('./infra/bcryptHasher');
 const { createGoogleClient } = require('./infra/googleClient');
+const { createGeminiClient } = require('./infra/geminiClient');
 
 const production = process.env.NODE_ENV === 'production';
 const sessionSecret = process.env.SESSION_SECRET || (production ? null : 'dev-only-secret');
@@ -19,7 +20,12 @@ if (!sessionSecret) {
 const dbFile = process.env.DATABASE_FILE || path.join(__dirname, '..', 'data', 'bookclub.db');
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 
-const services = createServices({ db: openDb(dbFile), hasher });
+// The model feature is switched on only when a key exists; without one the app uses the manual fallback.
+const modelClient = process.env.GEMINI_API_KEY
+  ? createGeminiClient({ apiKey: process.env.GEMINI_API_KEY, model: process.env.MODEL_NAME || undefined })
+  : null;
+
+const services = createServices({ db: openDb(dbFile), hasher, modelClient });
 const port = Number(process.env.PORT) || 3000;
 
 // Google sign-in is switched on only when both credentials exist. The redirect address must match

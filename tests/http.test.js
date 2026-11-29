@@ -175,3 +175,38 @@ test('AC-38 an unexpected server error returns 500 with a generic sentence and n
     },
     { clubs: { listOpenClubs: () => { throw new Error('secret database detail'); } } },
   ));
+
+const draftModel = {
+  generate: async () => ({ questions: ['One?', 'Two?', 'Three?'], tags: ['plot'] }),
+};
+
+test('AC-19 AC-24 AC-25 the suggestion route returns a draft to the host only and saves nothing', () =>
+  withServer(async (base) => {
+    const host = new Client(base);
+    const other = new Client(base);
+    await host.signUp('alice');
+    await other.signUp('bob');
+    const club = (await host.call('POST', '/api/clubs', { name: 'Club', capacity: 3 })).body;
+    const url = `/api/clubs/${club.id}/meeting-suggestions`;
+
+    const draft = await host.call('POST', url, { notes: 'Chapter 4 notes' });
+    assert.equal(draft.status, 200);
+    assert.equal(draft.body.source, 'model');
+    assert.equal(draft.body.questions.length, 3);
+
+    assert.equal((await other.call('POST', url, { notes: 'x' })).status, 403);
+    assert.equal((await host.call('POST', url, {})).status, 400);
+    await host.call('POST', `/api/clubs/${club.id}/members`);
+    assert.equal((await host.call('GET', '/api/me/meetings')).body.length, 0);
+  }, undefined, undefined, draftModel));
+
+test('AC-22 AC-23 the suggestion route answers 200 with the manual fallback when the model fails or has no key', () =>
+  withServer(async (base) => {
+    const host = new Client(base);
+    await host.signUp('alice');
+    const club = (await host.call('POST', '/api/clubs', { name: 'Club', capacity: 3 })).body;
+    const res = await host.call('POST', `/api/clubs/${club.id}/meeting-suggestions`, { notes: 'Chapter 4 notes' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.source, 'manual');
+    assert.equal(res.body.message, 'Suggestions are unavailable. Write the questions yourself.');
+  }));
