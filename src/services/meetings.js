@@ -1,0 +1,65 @@
+'use strict';
+
+const { badRequest, notFound } = require('../errors');
+const { TAGS } = require('../constants');
+const { nonEmptyString } = require('./validate');
+
+const MAX_QUESTIONS = 10;
+const MAX_TAGS = 2;
+
+module.exports = function meetingsService({ db, repos, clubs, now }) {
+  function parseMeetingInput(input) {
+    const time = Date.parse(input.startsAt);
+    if (Number.isNaN(time)) throw badRequest('Start time must be a valid date and time.');
+    const topic = nonEmptyString(input.topic, 'Topic');
+    const placeOrLink = nonEmptyString(input.placeOrLink, 'Place or link');
+    const questions = input.questions ?? [];
+    const tags = input.tags ?? [];
+    const questionsOk =
+      Array.isArray(questions) && questions.length <= MAX_QUESTIONS && questions.every((q) => typeof q === 'string' && q.trim() !== '');
+    if (!questionsOk) throw badRequest('Questions must be a list of non-empty texts.');
+    const tagsOk = Array.isArray(tags) && tags.length <= MAX_TAGS && tags.every((t) => TAGS.includes(t));
+    if (!tagsOk) throw badRequest('Tags must be at most 2 from the allowed list.');
+    return {
+      time,
+      fields: { startsAt: new Date(time).toISOString(), placeOrLink, topic, questions: questions.map((q) => q.trim()), tags: [...new Set(tags)] },
+    };
+  }
+
+  function getMeetingAsHost(actorId, meetingId) {
+    const meeting = repos.meetings.findById(db, meetingId);
+    if (!meeting) throw notFound('Meeting not found.');
+    clubs.getClubAsHost(actorId, meeting.club_id);
+    return meeting;
+  }
+
+  const present = (m) => ({ ...m, questions: JSON.parse(m.questions), tags: JSON.parse(m.tags) });
+
+  return {
+    getMeetingAsHost,
+
+    createMeeting(actorId, clubId, input) {
+      clubs.getClubAsHost(actorId, clubId);
+      const { time, fields } = parseMeetingInput(input);
+      if (time <= now().getTime()) throw badRequest('A meeting must start in the future.');
+      const id = repos.meetings.insert(db, { clubId, ...fields });
+      return present(repos.meetings.findById(db, id));
+    },
+
+    updateMeeting(actorId, meetingId, input) {
+      getMeetingAsHost(actorId, meetingId);
+      const { fields } = parseMeetingInput(input);
+      repos.meetings.update(db, meetingId, fields);
+      return present(repos.meetings.findById(db, meetingId));
+    },
+
+    deleteMeeting(actorId, meetingId) {
+      getMeetingAsHost(actorId, meetingId);
+      repos.meetings.remove(db, meetingId);
+    },
+
+    listUpcomingForUser(actorId) {
+      return repos.meetings.listUpcomingForUser(db, actorId, now().toISOString()).map(present);
+    },
+  };
+};

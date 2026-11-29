@@ -1,0 +1,70 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { setup, thrown } = require('./helpers');
+
+test('AC-1 registering stores a hash and never the plain password', async () => {
+  const { db, s } = await setup();
+  const user = await s.auth.register({ email: 'New@Example.com', password: 'secret-pass' });
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id);
+  assert.notEqual(row.password_hash, 'secret-pass');
+  assert.equal(row.password_hash, 'hashed:secret-pass');
+  assert.equal(row.email, 'new@example.com');
+  assert.equal(user.displayName, 'new');
+  assert.equal(user.password_hash, undefined);
+});
+
+test('AC-1 registration rejects a bad e-mail, a short password and a duplicate', async () => {
+  const { s } = await setup();
+  assert.equal((await thrown(() => s.auth.register({ email: 'nope', password: 'password-1' }))).status, 400);
+  assert.equal((await thrown(() => s.auth.register({ email: '', password: 'password-1' }))).status, 400);
+  assert.equal((await thrown(() => s.auth.register({ email: 'x@example.com', password: 'short' }))).status, 400);
+  assert.equal((await thrown(() => s.auth.register({ email: 'x@example.com', password: undefined }))).status, 400);
+  assert.equal((await thrown(() => s.auth.register({ email: 'ALICE@example.com', password: 'password-1' }))).status, 409);
+});
+
+test('AC-2 a correct e-mail and password signs in', async () => {
+  const { s, alice } = await setup();
+  const user = await s.auth.login({ email: ' Alice@Example.com ', password: 'password-1' });
+  assert.equal(user.id, alice.id);
+});
+
+test('AC-2 a wrong password, an unknown e-mail or a non-string e-mail returns 401', async () => {
+  const { s } = await setup();
+  assert.equal((await thrown(() => s.auth.login({ email: 'alice@example.com', password: 'wrong' }))).status, 401);
+  assert.equal((await thrown(() => s.auth.login({ email: 'ghost@example.com', password: 'password-1' }))).status, 401);
+  assert.equal((await thrown(() => s.auth.login({ email: undefined, password: 'password-1' }))).status, 401);
+});
+
+test('AC-2 a social-only account cannot sign in with a password', async () => {
+  const { s } = await setup();
+  s.auth.signInWithProvider({ provider: 'google', subject: 'g-1', email: 'social@example.com', emailVerified: true });
+  const error = await thrown(() => s.auth.login({ email: 'social@example.com', password: 'anything-1' }));
+  assert.equal(error.status, 401);
+});
+
+test('AC-3 a verified provider e-mail links to the existing account, with no second user', async () => {
+  const { db, s, alice } = await setup();
+  const viaGoogle = s.auth.signInWithProvider({ provider: 'google', subject: 'g-alice', email: 'Alice@example.com', emailVerified: true });
+  assert.equal(viaGoogle.id, alice.id);
+  const again = s.auth.signInWithProvider({ provider: 'google', subject: 'g-alice', email: 'alice@example.com', emailVerified: true });
+  assert.equal(again.id, alice.id);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE email = 'alice@example.com'").get().n, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM auth_identities').get().n, 1);
+});
+
+test('AC-3 a verified provider e-mail with no account creates one account', async () => {
+  const { s } = await setup();
+  const named = s.auth.signInWithProvider({ provider: 'google', subject: 'g-1', email: 'dora@example.com', emailVerified: true, displayName: 'Dora' });
+  assert.equal(named.displayName, 'Dora');
+  const unnamed = s.auth.signInWithProvider({ provider: 'google', subject: 'g-2', email: 'eve@example.com', emailVerified: true });
+  assert.equal(unnamed.displayName, 'eve');
+});
+
+test('AC-4 an unverified provider e-mail is refused and links nothing', async () => {
+  const { db, s } = await setup();
+  const error = thrown(() => s.auth.signInWithProvider({ provider: 'google', subject: 'g-x', email: 'alice@example.com', emailVerified: false }));
+  assert.equal(error.status, 403);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM auth_identities').get().n, 0);
+});

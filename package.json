@@ -1,0 +1,19 @@
+{
+  "name": "book-club-manager",
+  "version": "0.1.0",
+  "description": "Book Club Manager: readers join reading circles, hosts run them.",
+  "private": true,
+  "type": "commonjs",
+  "engines": { "node": ">=22.9" },
+  "scripts": {
+    "test": "node --test",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=80 && node --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100",
+    "start": "node src/server.js",
+    "mcp": "node mcp-server/server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "express": "^5.3.0",
+    "express-session": "^1.19.0"
+  }
+}

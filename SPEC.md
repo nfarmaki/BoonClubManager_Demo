@@ -1,0 +1,163 @@
+# Book Club Manager
+
+## Project option
+
+Own topic: Book Club Manager (registered in My course as an own topic; approval status to be confirmed).
+
+Users are readers who join reading circles and hosts who run them. Any signed-in user can be both. Entities: `users`, `auth_identities`, `books`, `clubs`, `meetings`, `club_memberships`. The many-to-many relation is users ↔ clubs, stored in `club_memberships`.
+
+## Goals
+
+- A host creates a book club with a member capacity, assigns its current book, and schedules upcoming discussion meetings.
+- A reader browses open clubs, joins one if a place is free, sees upcoming meetings for the clubs they joined, and leaves a club whenever they choose.
+- A host can paste a book blurb or chapter notes and get draft discussion questions and theme tags from a model, then edit and confirm them before anything is saved.
+- A signed-in user can sign in with a password or with Google and always reach the same account.
+- An agent can do exactly what a signed-in user can do, through the project's own MCP server.
+
+## Non-goals
+
+- No chat, comments, ratings, reviews or recommendations.
+- No payments, no e-mail or push notifications, no calendar export.
+- No admin role: nobody can edit another host's club.
+- No book catalogue import or cover images; books are typed in by hosts.
+- No native mobile app; only a responsive web interface.
+- No real-time updates; users reload or re-open a screen to see changes.
+
+## Constraints
+
+- Node.js with Express for the REST API, plain HTML/CSS/JavaScript for the browser UI, SQLite for local development and PostgreSQL (Neon) for deployment. One public GitHub repository.
+- Every schema change is a numbered migration in `migrations/`; applied migrations are never edited.
+- Passwords are stored only as bcrypt hashes. Passwords, API keys, OAuth secrets and session tokens are never logged or committed.
+- Server-managed sessions in HttpOnly cookies with SameSite and Secure settings.
+- `routes/` hold HTTP only, `services/` hold rules, authorization and transactions, `data/` holds SQL. HTTP routes and MCP tools call the same service functions.
+- Secrets live in environment variables (`.env.example` has placeholders only).
+- Deployed at a public URL that works on the day of the defence. A free host may sleep, so the UI shows a loading state for slow first requests.
+- Known limitation: local sign-up does not verify the e-mail address, so a social sign-in with a verified address links to an existing local account with that address (see Auth). This is written down so it can be discussed at the defence.
+
+## Entities
+
+- `users`: id, email (unique), password_hash (null for social-only accounts), display_name, created_at.
+- `auth_identities`: id, user_id, provider, provider_subject, unique on (provider, provider_subject).
+- `books`: id, title, author, created_by (user id).
+- `clubs`: id, host_id (user id), current_book_id, name, description, capacity (at least 1).
+- `meetings`: id, club_id, starts_at, place_or_link, topic, questions (JSON list), tags (JSON list).
+- `club_memberships`: user_id, club_id, joined_at; primary key (user_id, club_id).
+
+## The model feature
+
+- Model: Gemini through the Gemini API (`gemini-2.5-flash`, text in, text out), called only by the server-side `discussionAssistant` service, never by a route handler.
+- Why this model: it has a free tier, an account already exists from the course setup, and structured JSON output makes the result easy to validate. The feature only needs short text generation, so a small fast model is enough.
+- Input: when scheduling a meeting the host selects **Suggest questions** and sends only the pasted blurb or notes plus the fixed tag list. No names, e-mails, ids or club data are sent.
+- Output: exactly 3 discussion questions and up to 2 theme tags. The host sees them in editable fields and must click **Save meeting** before anything is stored.
+- Validation before display: exactly 3 questions, each a non-empty trimmed string no longer than 200 characters; at most 2 tags, de-duplicated, each from the fixed list `characters, themes, plot, setting, writing-style, history, ethics, relationships`. Anything else counts as a failure.
+- Timeout: the call is abandoned after 8 seconds.
+- When it fails: if the key is missing, the call times out, the provider returns 429, 5xx or an error, or the output fails validation, the service returns a manual fallback. The UI shows **Suggestions are unavailable. Write the questions yourself.**, keeps the host's text, and the meeting can still be saved by hand.
+- Testing: the service takes the model client as an argument; tests pass a fake client and never call the real model.
+- The UI shows a working indicator while the model is running, labels the result as a suggestion, and shows a readable message when it failed.
+
+### What data leaves the app
+
+- Sent to the provider: the pasted blurb or notes text, and the fixed tag list inside the prompt.
+- Not sent: e-mail addresses, names, user ids, club or membership data, passwords, session tokens.
+- Logs record only the outcome and duration of a call, never the pasted text or the model output.
+- Free-tier data handling by the provider has to be checked in its terms and noted here before the defence.
+
+## Auth
+
+- Local: sign-up and sign-in with e-mail and password; the password is stored as a bcrypt hash; a successful sign-in creates a server-side session.
+- Provider: Google sign-in with the OpenID Connect authorization-code flow and a verified `state` value. The OAuth client stays in Testing mode. Provider sign-in is demonstrated on the stable deployed URL and every redirect URI is registered exactly.
+- Linking: one person has one `users` row. A Google identity is stored in `auth_identities`. If the provider reports the e-mail as verified and a user with that address exists, the identity is linked to that user. If the e-mail is not verified, no link is made and sign-in is refused. Both ways end in the same kind of session.
+- Authorization lives in the service layer: only the host may edit or delete their club or manage its meetings; a user may only create or delete their own membership.
+
+## MCP tools
+
+The Exercise 1 tools (`find_lecture`, `search_lectures`) are replaced by project tools. The server acts as one user through an ordinary session token in `MCP_TOKEN` and never as an admin.
+
+| Tool | What it does | Service function |
+| --- | --- | --- |
+| `list_open_clubs` | Lists clubs that still have free places, with current book, capacity and free places. | `clubs.listOpen` |
+| `my_clubs` | Lists the clubs the signed-in user has joined. | `memberships.listForUser` |
+| `join_club` | Joins a club by id; refused with a conflict if it is full or already joined. | `memberships.join` |
+| `leave_club` | Leaves a club the signed-in user belongs to. | `memberships.leave` |
+| `upcoming_meetings` | Lists upcoming meetings for the clubs the signed-in user has joined, soonest first. | `meetings.listUpcomingForUser` |
+
+## UI
+
+- Stack: responsive HTML, CSS and vanilla JavaScript served by Express, with colour, spacing, type and radius from one design-tokens file.
+- Screens: Sign in, Clubs list, Club detail (book, members count, meetings, join or leave), My clubs, Host: create or edit a club, Host: schedule a meeting with the model assist.
+- Every data screen has loading, empty, error and success states; errors are readable sentences.
+- Works at 380, 768 and 1280 pixels wide without horizontal scrolling, and the main flow works by keyboard with a visible focus. Text contrast is at least 4.5:1, measured with a named tool recorded in `docs/UI.md`.
+
+## Architecture
+
+Request path: browser script → `routes/` (HTTP only) → `services/` (rules, authorization, transactions) → `data/` (SQL) → database. The MCP server is a second caller of the same services. The model client is injected into `services/discussionAssistant`. Joining a club checks capacity and inserts the membership in one transaction, with the primary key on (user_id, club_id) as the last defence against a double join.
+
+## Acceptance criteria
+
+### Accounts and sessions
+
+- [AC-1] A user who registers with e-mail and password has a bcrypt hash stored and never the plain password.
+- [AC-2] A correct e-mail and password creates a session; a wrong password returns 401 and no session.
+- [AC-3] A Google sign-in whose e-mail is verified and matches an existing account signs into that same account and no second `users` row is created.
+- [AC-4] A Google sign-in whose e-mail is not verified is refused and does not link to any existing account.
+- [AC-5] A request to a protected route without a session returns 401.
+
+### Clubs
+
+- [AC-6] A signed-in user creates a club with capacity 1 or more and becomes its host; capacity 0 is rejected with 400.
+- [AC-7] The host edits their club; another user trying the same receives 403 and the club is unchanged.
+- [AC-8] The host deletes their club; another user trying the same receives 403 and the club still exists.
+- [AC-9] The open-clubs list excludes clubs whose member count equals their capacity.
+- [AC-36] A host who lowers a club's capacity below its current member count receives 409 and the capacity is unchanged.
+
+### Memberships
+
+- [AC-10] Joining a club with a free place creates exactly one membership row.
+- [AC-11] Joining a full club returns 409 and no membership row is created.
+- [AC-12] Joining a club the user already belongs to returns 409 and only one row remains.
+- [AC-13] Two simultaneous joins for the last free place give one success and one 409.
+- [AC-14] A user leaves a club they belong to and the membership row is deleted; leaving a club they do not belong to returns 404.
+- [AC-15] A user cannot delete another user's membership; the attempt returns 403 and the row remains.
+
+### Meetings
+
+- [AC-16] The host schedules, edits and deletes meetings in their club; a non-host receives 403 and nothing changes.
+- [AC-17] A member's meeting list shows only meetings in the future, from clubs they joined, soonest first.
+- [AC-18] Scheduling a meeting with a start time in the past returns 400.
+
+### Model feature
+
+- [AC-19] With a fake client returning 3 valid questions and valid tags, the service returns a validated draft.
+- [AC-20] Fewer or more than 3 questions, or an empty question, is rejected and the manual fallback is returned.
+- [AC-21] A tag outside the fixed list, or more than 2 tags, is rejected and the manual fallback is returned.
+- [AC-22] A client timeout, a 429 or a provider error returns the manual fallback and the request still succeeds.
+- [AC-23] A missing API key returns the manual fallback without calling the client.
+- [AC-24] A generated draft is not stored until the host saves the meeting.
+- [AC-25] Only the host of a club can request a draft for that club's meeting.
+
+### MCP server
+
+- [AC-26] Each MCP tool calls the same service function as its HTTP route, shown by a test that spies on the service.
+- [AC-27] An MCP `join_club` call on a full club gives the same 409 outcome as the REST API and creates no row.
+- [AC-28] Every MCP tool description is at least 20 characters long.
+
+### UI
+
+- [AC-29] The clubs list shows distinct loading, empty, error and success states.
+- [AC-30] A failed join shows a readable sentence and not a JSON body.
+- [AC-31] The model assist shows a working indicator while running and a visible failure message when it fails.
+- [AC-32] No screen scrolls horizontally at 380, 768 or 1280 pixels wide.
+- [AC-33] Signing in, joining a club and leaving it can be done with the keyboard alone, with a visible focus.
+
+### Process
+
+- [AC-34] One command runs all tests and reports at least 80% coverage including branches.
+- [AC-35] A secret scan of the repository finds nothing.
+- [AC-37] Migrations are applied once, in order, each inside a transaction; running them again changes nothing and a failed transaction rolls back completely.
+
+## Spec vs result
+
+- **Passed:** the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
+- **Missed or reinterpreted:** AC-13 is tested on SQLite, where `BEGIN IMMEDIATE` serialises writers; on PostgreSQL the same guarantee needs a row lock (`SELECT ... FOR UPDATE` on the club) inside the transaction.
+- **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
+- **Remaining scope:** HTTP routes and sessions (AC-5), Google sign-in flow, the model feature (AC-19 to AC-25), the MCP tools (AC-26 to AC-28), the UI (AC-29 to AC-33), deployment, and the secret scan (AC-35).

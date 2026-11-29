@@ -1,0 +1,71 @@
+'use strict';
+
+// The only place SQL lives. Each function takes the db handle first.
+
+const users = {
+  findByEmail: (db, email) => db.prepare('SELECT * FROM users WHERE email = ?').get(email),
+  findById: (db, id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id),
+  insert: (db, { email, passwordHash, displayName }) =>
+    Number(db.prepare('INSERT INTO users (email, password_hash, display_name) VALUES (?, ?, ?)').run(email, passwordHash, displayName).lastInsertRowid),
+  findIdentity: (db, provider, subject) =>
+    db.prepare('SELECT * FROM auth_identities WHERE provider = ? AND provider_subject = ?').get(provider, subject),
+  insertIdentity: (db, userId, provider, subject) =>
+    db.prepare('INSERT INTO auth_identities (user_id, provider, provider_subject) VALUES (?, ?, ?)').run(userId, provider, subject),
+};
+
+const books = {
+  findById: (db, id) => db.prepare('SELECT * FROM books WHERE id = ?').get(id),
+  insert: (db, { title, author, createdBy }) =>
+    Number(db.prepare('INSERT INTO books (title, author, created_by) VALUES (?, ?, ?)').run(title, author, createdBy).lastInsertRowid),
+};
+
+const clubs = {
+  findById: (db, id) => db.prepare('SELECT * FROM clubs WHERE id = ?').get(id),
+  insert: (db, { hostId, currentBookId, name, description, capacity }) =>
+    Number(
+      db.prepare('INSERT INTO clubs (host_id, current_book_id, name, description, capacity) VALUES (?, ?, ?, ?, ?)')
+        .run(hostId, currentBookId, name, description, capacity).lastInsertRowid,
+    ),
+  update: (db, id, { currentBookId, name, description, capacity }) =>
+    db.prepare('UPDATE clubs SET current_book_id = ?, name = ?, description = ?, capacity = ? WHERE id = ?')
+      .run(currentBookId, name, description, capacity, id),
+  remove: (db, id) => db.prepare('DELETE FROM clubs WHERE id = ?').run(id),
+  listOpen: (db) =>
+    db.prepare(
+      `SELECT * FROM (
+         SELECT c.*, (SELECT COUNT(*) FROM club_memberships m WHERE m.club_id = c.id) AS member_count FROM clubs c
+       ) WHERE member_count < capacity ORDER BY id`,
+    ).all(),
+};
+
+const memberships = {
+  count: (db, clubId) => db.prepare('SELECT COUNT(*) AS n FROM club_memberships WHERE club_id = ?').get(clubId).n,
+  exists: (db, userId, clubId) =>
+    Boolean(db.prepare('SELECT 1 AS x FROM club_memberships WHERE user_id = ? AND club_id = ?').get(userId, clubId)),
+  insert: (db, userId, clubId) => db.prepare('INSERT INTO club_memberships (user_id, club_id) VALUES (?, ?)').run(userId, clubId),
+  remove: (db, userId, clubId) => db.prepare('DELETE FROM club_memberships WHERE user_id = ? AND club_id = ?').run(userId, clubId),
+  clubsForUser: (db, userId) =>
+    db.prepare('SELECT c.* FROM clubs c JOIN club_memberships m ON m.club_id = c.id WHERE m.user_id = ? ORDER BY c.id').all(userId),
+};
+
+const meetings = {
+  findById: (db, id) => db.prepare('SELECT * FROM meetings WHERE id = ?').get(id),
+  insert: (db, { clubId, startsAt, placeOrLink, topic, questions, tags }) =>
+    Number(
+      db.prepare('INSERT INTO meetings (club_id, starts_at, place_or_link, topic, questions, tags) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(clubId, startsAt, placeOrLink, topic, JSON.stringify(questions), JSON.stringify(tags)).lastInsertRowid,
+    ),
+  update: (db, id, { startsAt, placeOrLink, topic, questions, tags }) =>
+    db.prepare('UPDATE meetings SET starts_at = ?, place_or_link = ?, topic = ?, questions = ?, tags = ? WHERE id = ?')
+      .run(startsAt, placeOrLink, topic, JSON.stringify(questions), JSON.stringify(tags), id),
+  remove: (db, id) => db.prepare('DELETE FROM meetings WHERE id = ?').run(id),
+  listUpcomingForUser: (db, userId, nowIso) =>
+    db.prepare(
+      `SELECT mt.* FROM meetings mt
+         JOIN club_memberships m ON m.club_id = mt.club_id
+        WHERE m.user_id = ? AND mt.starts_at > ?
+        ORDER BY mt.starts_at`,
+    ).all(userId, nowIso),
+};
+
+module.exports = { users, books, clubs, memberships, meetings };
