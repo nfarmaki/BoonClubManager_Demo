@@ -105,3 +105,10 @@ test('AC-48 a host sees every club they run, full ones included, and nobody else
   assert.deepEqual(hosted.map((c) => c.free_places), [0, 5]);
   assert.deepEqual(s.clubs.listHostedClubs(bob.id).map((c) => c.name), ['Bob\'s']);
 });
+
+test('AC-56 every club carries its host\'s display name', async () => {
+  const { s, alice } = await setup();
+  const club = s.clubs.createClub(alice.id, { name: 'Named', capacity: 3 });
+  assert.equal(s.clubs.getClub(club.id).host_name, 'Alice');
+  assert.equal(s.clubs.listOpenClubs()[0].host_name, 'Alice');
+});

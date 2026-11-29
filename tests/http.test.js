@@ -264,3 +264,15 @@ test('AC-48 over HTTP: hosted clubs, and a club\'s meetings for the host and mem
     assert.equal(denied.status, 403);
     assert.match(denied.body.error, /Only the host and the members/);
   }));
+
+test('AC-55 over HTTP: the calendar needs a sign-in and shows the signed-in user\'s meetings', () =>
+  withServer(async (base) => {
+    const anonymous = new Client(base);
+    assert.equal((await anonymous.call('GET', '/api/me/calendar')).status, 401);
+    const host = new Client(base);
+    await host.signUp('alice');
+    const club = (await host.call('POST', '/api/clubs', { name: 'Club', capacity: 3 })).body;
+    await host.call('POST', `/api/clubs/${club.id}/meetings`, { startsAt: '2099-12-10T18:00:00Z', placeOrLink: 'Library', topic: 'Chapter 1' });
+    const calendar = (await host.call('GET', '/api/me/calendar')).body;
+    assert.deepEqual(calendar.map((m) => [m.topic, m.role]), [['Chapter 1', 'host']]);
+  }));

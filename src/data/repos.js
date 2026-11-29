@@ -26,9 +26,11 @@ const books = {
 };
 
 // Every club read carries its current book and how many members it has, so screens need no second request.
-const CLUB_SELECT = `SELECT c.*, b.title AS book_title, b.author AS book_author,
+const CLUB_SELECT = `SELECT c.*, b.title AS book_title, b.author AS book_author, u.display_name AS host_name,
          (SELECT COUNT(*) FROM club_memberships m WHERE m.club_id = c.id) AS member_count
-    FROM clubs c LEFT JOIN books b ON b.id = c.current_book_id`;
+    FROM clubs c
+    LEFT JOIN books b ON b.id = c.current_book_id
+    JOIN users u ON u.id = c.host_id`;
 
 const clubs = {
   findById: (db, id) => db.prepare(`${CLUB_SELECT} WHERE c.id = ?`).get(id),
@@ -76,6 +78,16 @@ const meetings = {
         WHERE m.user_id = ? AND mt.starts_at > ?
         ORDER BY mt.starts_at`,
     ).all(userId, nowIso),
+  // Every meeting, past and future, of the clubs this user hosts or has joined, for the calendar.
+  listCalendar: (db, userId) =>
+    db.prepare(
+      `SELECT mt.*, c.name AS club_name,
+              CASE WHEN c.host_id = ? THEN 'host' ELSE 'member' END AS role
+         FROM meetings mt JOIN clubs c ON c.id = mt.club_id
+        WHERE c.host_id = ?
+           OR EXISTS (SELECT 1 FROM club_memberships m WHERE m.club_id = c.id AND m.user_id = ?)
+        ORDER BY mt.starts_at, mt.id`,
+    ).all(userId, userId, userId),
 };
 
 module.exports = { users, tokens, books, clubs, memberships, meetings };

@@ -1,5 +1,5 @@
-// Small pieces more than one screen uses: a club row on the shelf, a meeting card, and a button
-// that shows it is working and shows when it failed.
+// Small pieces more than one screen uses: a club row on the shelf, a meeting card, a row of seats,
+// a block of figures, and a button that shows it is working and shows when it failed.
 
 import { h, formatWhen, announce } from './dom.js';
 import { api, messageOf } from './api.js';
@@ -11,6 +11,17 @@ export const placesText = (club) =>
   `${freePlaces(club)} of ${club.capacity} ${club.capacity === 1 ? 'place' : 'places'} free`;
 
 export const bookLine = (club) => (club.book_title ? `Reading ${club.book_title} by ${club.book_author}` : 'No book chosen yet');
+
+// One round seat per place, filled for each member. Big clubs are drawn as at most twelve seats.
+export function seats(club) {
+  const shown = Math.min(club.capacity, 12);
+  const taken = Math.round((Math.min(club.member_count, club.capacity) / club.capacity) * shown);
+  return h('ul', { class: 'seats', 'aria-hidden': 'true' }, Array.from({ length: shown }, (_, i) => h('li', { class: i < taken ? 'seat seat--taken' : 'seat' })));
+}
+
+// A row of big figures: [[12, 'Clubs'], ...]. The label comes first for screen readers.
+export const stats = (items) =>
+  h('dl', { class: 'stats' }, items.map(([value, label]) => h('div', { class: 'stat' }, h('dt', {}, label), h('dd', {}, String(value)))));
 
 // A button that runs an action. While it runs the button is disabled and says what is happening;
 // if the action fails the reason is shown next to it and the button works again.
@@ -66,7 +77,9 @@ export function clubRow(club, control) {
       h('div', { class: 'shelf__text' },
         h('h2', { class: 'shelf__title' }, h('a', { href: `#/clubs/${club.id}` }, club.name)),
         h('p', { class: 'book' }, bookLine(club)),
-        h('p', { class: 'small muted' }, placesText(club))),
+        club.description ? h('p', { class: 'shelf__about' }, club.description) : null,
+        h('p', { class: 'small muted' }, `Hosted by ${club.host_name}`),
+        h('div', { class: 'shelf__seats' }, seats(club), h('span', { class: 'small muted' }, placesText(club)))),
       control));
 }
 
@@ -79,4 +92,19 @@ export function meetingCard(meeting, { extra, clubName } = {}) {
     meeting.questions.length ? h('ol', { class: 'questions', 'aria-label': 'Discussion questions' }, meeting.questions.map((q) => h('li', {}, q))) : null,
     meeting.tags.length ? h('ul', { class: 'tags', 'aria-label': 'Tags' }, meeting.tags.map((t) => h('li', { class: 'tag' }, t))) : null,
     extra ?? null);
+}
+
+const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' });
+
+// The next meeting, on a tear-off calendar leaf.
+export function nextUp(meeting) {
+  const date = new Date(meeting.starts_at);
+  return h('section', { class: 'next', 'aria-labelledby': 'next-title' },
+    h('div', { class: 'leaf', 'aria-hidden': 'true' }, h('span', { class: 'leaf__month' }, monthShort.format(date)), h('span', { class: 'leaf__day' }, String(date.getDate()))),
+    h('div', { class: 'stack-tight' },
+      h('h2', { id: 'next-title', class: 'small muted' }, 'Next up'),
+      h('p', { class: 'next__topic' }, meeting.topic),
+      h('p', {}, h('a', { href: `#/clubs/${meeting.club_id}` }, meeting.club_name)),
+      h('p', { class: 'small muted' }, formatWhen(meeting.starts_at)),
+      h('p', { class: 'small muted' }, meeting.place_or_link)));
 }

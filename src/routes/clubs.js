@@ -29,6 +29,7 @@ module.exports = function clubRoutes({ clubs, memberships, meetings, assistant }
   router.get('/me/hosted-clubs', (req, res) => res.json(clubs.listHostedClubs(req.userId)));
   router.get('/clubs/:id/meetings', (req, res) => res.json(meetings.listForClub(req.userId, idParam(req.params.id))));
   router.get('/me/clubs', (req, res) => res.json(memberships.myClubs(req.userId)));
+  router.get('/me/calendar', (req, res) => res.json(meetings.listCalendar(req.userId)));
   router.get('/me/meetings', (req, res) => res.json(meetings.listUpcomingForUser(req.userId)));
 
   router.post('/clubs/:id/meetings', (req, res) => {

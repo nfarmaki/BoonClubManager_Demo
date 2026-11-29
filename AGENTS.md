@@ -91,3 +91,4 @@ Routes translate HTTP to service calls and results to responses. Services valida
 - `node tools/contrast.js` measures the colour tokens; `npm test` runs it as AC-51.
 - `node tools/ui-check.js` is the browser check for AC-29 to AC-33. It needs Playwright (`npm install --no-save playwright && npx playwright install chromium`) and is not part of `npm test`.
 - Colours, spacing and type sizes come from `public/css/tokens.css` only (AC-52).
+- `npm run seed` adds demo readers, clubs and meetings to the local database (never in production). The demo password is printed by the command and works for local demo accounts only.

@@ -6,6 +6,7 @@ import { h } from './dom.js';
 import { loadingView, errorView } from './views.js';
 import { loginScreen } from './login.js';
 import { clubsScreen, clubScreen, mineScreen } from './clubs.js';
+import { calendarScreen } from './calendar.js';
 import { hostScreen, hostFormScreen } from './host.js';
 
 const main = document.getElementById('main');
@@ -17,6 +18,7 @@ const routes = [
   { match: /^#\/clubs$/, screen: clubsScreen },
   { match: /^#\/clubs\/(\d+)$/, screen: clubScreen },
   { match: /^#\/mine$/, screen: mineScreen },
+  { match: /^#\/calendar$/, screen: calendarScreen },
   { match: /^#\/host$/, screen: hostScreen },
   { match: /^#\/host\/new$/, screen: hostFormScreen },
   { match: /^#\/host\/(\d+)$/, screen: hostFormScreen },
@@ -39,7 +41,7 @@ function drawNav(current) {
   if (!state.user) return nav.replaceChildren();
   const link = (hash, text) => h('a', { href: hash, 'aria-current': current === hash || current.startsWith(`${hash}/`) ? 'page' : null }, text);
   nav.replaceChildren(
-    link('#/clubs', 'Open clubs'), link('#/mine', 'My shelf'), link('#/host', 'Host'),
+    link('#/clubs', 'Open clubs'), link('#/mine', 'My shelf'), link('#/calendar', 'Calendar'), link('#/host', 'Host'),
     h('span', { class: 'who' }, state.user.displayName),
     h('button', { type: 'button', onclick: askToSignOut }, 'Sign out'));
 }

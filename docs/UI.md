@@ -71,3 +71,5 @@ Screenshots are in `docs/screenshots/` (names end in the width in pixels). They 
 - Clubs list: success `04-clubs-success-1280.png` and `-380.png`, loading `03-clubs-loading.png`, empty `05-clubs-empty-380.png`, error `06-clubs-error-380.png`.
 - Model feature: thinking `11-model-thinking.png`, suggestion `12-model-success.png`, failure `13-model-failure.png`.
 - Host form at 768 px `10-host-form-768.png`, and a keyboard focus ring `15-focus-ring.png`.
+- Calendar: grid at 1280 px `17-calendar-1280.png`, and as a list on a phone `17-calendar-380.png`.
+- Open clubs with a summary, search and seats `18-clubs-rich-1280.png`; a club page with its book cover and facts `19-club-detail-rich-1280.png`.

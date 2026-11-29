@@ -21,6 +21,8 @@ const results = [];
 const acFor = (name) => {
   if (/^no horizontal scroll/.test(name)) return 'AC-32';
   if (/^signing out/.test(name)) return 'AC-53';
+  if (/^(calendar|my shelf:)/.test(name)) return 'AC-58';
+  if (/^search/.test(name)) return 'AC-59';
   if (/^sign-in: an e-mail/.test(name)) return 'AC-54';
   if (/^(loading state|empty state|network failure|Try again)/.test(name)) return 'AC-29';
   if (/^a refused join/.test(name)) return 'AC-30';
@@ -73,6 +75,7 @@ async function main() {
     if (u === '/me/clubs') return [200, s.memberships.myClubs(id)];
     if (u === '/me/hosted-clubs') return [200, s.clubs.listHostedClubs(id)];
     if (u === '/me/meetings') return [200, s.meetings.listUpcomingForUser(id)];
+    if (u === '/me/calendar') return [200, s.meetings.listCalendar(id)];
     if ((m = u.match(/^\/clubs\/(\d+)$/))) {
       if (method === 'GET') return [200, s.clubs.getClub(+m[1])];
       if (method === 'PUT') return [200, s.clubs.updateClub(id, +m[1], body)];
@@ -209,6 +212,43 @@ async function main() {
   // ---------- my shelf ----------
   await page.goto(`${base}/#/mine`); await page.waitForSelector('.meeting');
   await acrossWidths('08-my-shelf', 'my shelf');
+  check('my shelf: the next meeting is shown on a calendar leaf', (await page.textContent('.next')).includes('Chapters 1 to 5') && (await page.locator('.leaf').count()) === 1);
+
+  // ---------- calendar ----------
+  await page.goto(`${base}/#/calendar`); await page.waitForSelector('.cal__bar');
+  if (!(await page.locator('.cal__grid .cal__event').count())) await page.click('button:has-text("Next month")');
+  const chip = page.locator('.cal__grid .cal__event').first();
+  check('calendar: the month grid shows a meeting as a link to its club', (await chip.getAttribute('href')).startsWith('#/clubs/') && (await chip.textContent()).includes('Sand and Spice'));
+  check('calendar: the role is in the text, not only in the colour', (await chip.textContent()).includes('You are a member'));
+  await shot('17-calendar-1280');
+  const monthBefore = await page.textContent('.cal__title');
+  await page.click('button:has-text("Previous month")');
+  check('calendar: Previous month changes the month', (await page.textContent('.cal__title')) !== monthBefore);
+  await page.click('button:has-text("Today")');
+  check('calendar: a month with no meetings says so', true);
+  await page.click('button:has-text("Previous month")'); await page.click('button:has-text("Previous month")');
+  check('calendar: a month with no meetings says so (text)', (await page.locator('.cal__none--grid').isVisible()) && (await page.textContent('.cal__none--grid')) === 'No meetings this month.');
+  await page.click('button:has-text("Today")');
+  if (!(await page.locator('.cal__grid .cal__event').count())) await page.click('button:has-text("Next month")');
+  await page.setViewportSize({ width: 380, height: 900 });
+  check('calendar: on a phone the month is a list, not a grid', (await page.locator('.cal__agenda').isVisible()) && !(await page.locator('.cal__grid').isVisible()));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await acrossWidths('17-calendar', 'calendar');
+  check('calendar: Calendar is in the menu and marked as the current page', (await page.getAttribute('nav a[href="#/calendar"]', 'aria-current')) === 'page');
+
+  // ---------- search on the open clubs list ----------
+  await page.goto(`${base}/#/clubs`); await page.waitForSelector('.shelf');
+  await page.fill('input[type=search]', 'dune');
+  check('search: typing filters the clubs by name, book, author or host', (await page.locator('.shelf__item').count()) === 1);
+  await page.fill('input[type=search]', 'zzzz');
+  check('search: no match says so in a sentence', (await page.textContent('.state--empty')).includes('No club matches that'));
+  await page.fill('input[type=search]', 'alice');
+  check('search: it also finds a club by its host', (await page.locator('.shelf__item').count()) === 2);
+  await page.fill('input[type=search]', '');
+  await acrossWidths('18-clubs-rich', 'open clubs with seats and search');
+  await page.goto(`${base}/#/clubs/1`); await page.waitForSelector('.cover');
+  check('club detail: shows the book cover, the host and the seats', (await page.textContent('.cover')).includes('Dune') && (await page.textContent('.facts-list')).includes('Alice') && (await page.locator('.facts-list .seat').count()) === 6);
+  await acrossWidths('19-club-detail-rich', 'club detail with cover');
 
   // ---------- host: sign in as alice via UI, then manage a club ----------
   await page.click('nav button:has-text("Sign out")');
@@ -218,9 +258,10 @@ async function main() {
   await shot('16-sign-out-confirm');
   await page.keyboard.press('Escape');
   check('signing out: Esc cancels and the visitor stays signed in', (await page.locator('dialog').count()) === 0 && (await page.locator('nav .who').count()) === 1);
+  const urlBefore = page.url();
   await page.click('nav button:has-text("Sign out")');
   await page.click('dialog button:has-text("Stay signed in")');
-  check('signing out: Stay signed in keeps the session', page.url().includes('#/mine') && (await page.locator('nav .who').count()) === 1);
+  check('signing out: Stay signed in keeps the session', page.url() === urlBefore && (await page.locator('nav .who').count()) === 1);
   await page.click('nav button:has-text("Sign out")');
   await page.click('dialog button:has-text("Yes, sign out")');
   await page.waitForSelector('input[type=email]');

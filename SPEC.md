@@ -86,7 +86,7 @@ The server grew out of Exercise 1: the protocol loop is the same, and the two Ex
 ## UI
 
 - Stack: responsive HTML, CSS and vanilla JavaScript modules served by Express (no build step, no inline styles or scripts, so the CSP stays strict), with colour, spacing, type and radius from one design-tokens file. Look: dark academia (walnut, parchment and brass, serif type, a coloured book spine on each club). Dark only, by decision (see `docs/UI.md`).
-- Screens, at hash addresses: Sign in or create account (`#/login`), Open clubs (`#/clubs`), Club detail (`#/clubs/:id`: book, places left, meetings, join or leave), My shelf (`#/mine`), Clubs I host (`#/host`), Create or manage a club with meetings and the model assist (`#/host/new`, `#/host/:id`).
+- Screens, at hash addresses: Sign in or create account (`#/login`), Open clubs (`#/clubs`), Club detail (`#/clubs/:id`: book, places left, meetings, join or leave), My shelf (`#/mine`, with the next meeting), Calendar (`#/calendar`, a month of meetings in my clubs), Clubs I host (`#/host`), Create or manage a club with meetings and the model assist (`#/host/new`, `#/host/:id`).
 - Every data screen has loading, empty, error and success states; errors are readable sentences.
 - Works at 380, 768 and 1280 pixels wide without horizontal scrolling, and the main flow works by keyboard with a visible focus. Text contrast is at least 4.5:1, measured with a named tool recorded in `docs/UI.md`.
 
@@ -155,6 +155,11 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - [AC-52] Stylesheets use design tokens only: no colour value outside `tokens.css` and no raw length in `app.css`.
 - [AC-53] Signing out asks for confirmation first; Esc or "Stay signed in" keeps the session and only "Yes, sign out" ends it.
 - [AC-54] The sign-in form refuses an e-mail with no @ sign with a sentence that says what to fix, and puts the focus back on the e-mail field.
+- [AC-55] The calendar lists every meeting, past and future, of the clubs the signed-in user hosts or has joined, labelled "host" or "member", and nobody else's; over HTTP it needs a sign-in.
+- [AC-56] Every club in the API carries its host's display name.
+- [AC-57] `npm run seed` fills a local database with demo readers, clubs (one of them full), meetings in the past and the future, through the same services as the app, adds nothing when run twice, and refuses to run in production.
+- [AC-58] The calendar screen shows a month grid on wide screens and the same meetings as a list on phones, lets the visitor move between months, states the role in text and not only in colour, and My shelf shows the next meeting.
+- [AC-59] The open clubs list can be searched by club, book, author or host and says so in a sentence when nothing matches.
 
 ### UI
 
@@ -179,5 +184,5 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - **Passed:** the MCP server (five club tools beside the two Exercise 1 tools, AC-26 to AC-28 and AC-43 to AC-47, and the Exercise 1 check 12/12); the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
 - **Missed or reinterpreted:** AC-13 is tested on SQLite, where `BEGIN IMMEDIATE` serialises writers; on PostgreSQL the same guarantee needs a row lock (`SELECT ... FOR UPDATE` on the club) inside the transaction.
 - **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
-- **Passed (UI):** AC-29 to AC-33 and the UI checklist, by `node tools/ui-check.js` (57 checks in headless Chromium against the real services and a fake model, plus the contrast and token tests AC-51 and AC-52 in `npm test`). These ran on a stand-in server, not on the Express app, and not in a real person's browser.
+- **Passed (UI):** AC-29 to AC-33, AC-53, AC-54, AC-58 and AC-59 and the UI checklist, by `node tools/ui-check.js` (57 checks in headless Chromium against the real services and a fake model, plus the contrast and token tests AC-51 and AC-52 in `npm test`). These ran on a stand-in server, not on the Express app, and not in a real person's browser.
 - **Remaining scope:** a real Google sign-in against a registered OAuth client (the flow and its tests exist, but have only run against a fake Google), the model feature's screen (its service, route and fake-client tests exist, AC-19 to AC-25 and AC-42, but it has not yet run against the real Gemini API), a person walking the whole keyboard flow in a real browser and a real phone, the Express-served pages (AC-48 to AC-50 over HTTP have not run here), deployment, and the secret scan (AC-35).

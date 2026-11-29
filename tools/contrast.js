@@ -39,6 +39,8 @@ const PAIRS = [
   ]),
   ['color-success', 'color-bg', 4.5, 'success text'],
   ['color-success', 'color-surface', 4.5, 'success text'],
+  ['color-text', 'spine-0', 4.5, 'month on the calendar leaf'],
+  ['color-bg', 'color-text', 4.5, 'day number on the calendar leaf'],
   ['color-on-accent', 'color-accent', 4.5, 'button text'],
   ['color-on-accent', 'color-accent-strong', 4.5, 'button text on hover'],
   ['color-accent-strong', 'color-bg', 4.5, 'link on hover'],

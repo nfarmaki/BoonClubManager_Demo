@@ -1,9 +1,9 @@
-import { h } from './dom.js';
+import { h, field, announce } from './dom.js';
 import { api, ApiError } from './api.js';
-import { loadInto, emptyView, notice } from './views.js';
-import { clubRow, joinClub, leaveClub, meetingCard, placesText, bookLine } from './shared.js';
+import { loadInto, emptyView, notice, spineClass } from './views.js';
+import { clubRow, joinClub, leaveClub, meetingCard, placesText, bookLine, seats, stats, nextUp } from './shared.js';
 
-// "Open clubs": every club that still has a free place.
+// "Open clubs": every club that still has a free place, with a summary and a search.
 export function clubsScreen(ctx) {
   const list = h('div', {});
   const content = h('div', { class: 'stack' },
@@ -22,17 +22,42 @@ export function clubsScreen(ctx) {
       return emptyView('No open clubs right now', 'Every club is full, or none has been created yet. You can start one yourself.',
         h('a', { class: 'button', href: '#/host/new' }, 'Start a club'));
     }
-    return h('ul', { class: 'shelf' }, clubs.map((club) => {
-      let control;
-      if (club.host_id === ctx.user.id) control = h('p', { class: 'small muted' }, 'You host this club');
-      else if (joined.has(club.id)) control = h('p', { class: 'small muted' }, "You're a member");
-      else control = joinClub(club, () => loadInto(list, load, render));
-      return clubRow(club, control);
-    }));
+    const results = h('div', {});
+    const search = field('Find a club', (id, hint) => h('input', { type: 'search', id, autocomplete: 'off', 'aria-describedby': hint }), 'Search by club, book, author or host.');
+
+    const controlFor = (club) => {
+      if (club.host_id === ctx.user.id) return h('p', { class: 'small muted' }, 'You host this club');
+      if (joined.has(club.id)) return h('p', { class: 'small muted' }, "You're a member");
+      return joinClub(club, () => loadInto(list, load, render));
+    };
+
+    const draw = (announceCount) => {
+      const query = search.input.value.trim();
+      const needle = query.toLowerCase();
+      const shown = clubs.filter((c) => [c.name, c.book_title, c.book_author, c.host_name, c.description].some((v) => v && v.toLowerCase().includes(needle)));
+      results.replaceChildren(shown.length === 0
+        ? emptyView('No club matches that', `Nothing found for “${query}”. Try a book title or the host's name.`)
+        : h('ul', { class: 'shelf' }, shown.map((club) => clubRow(club, controlFor(club)))));
+      if (announceCount) announce(`${shown.length} ${shown.length === 1 ? 'club' : 'clubs'} shown.`);
+    };
+    search.input.addEventListener('input', () => draw(true));
+    draw(false);
+
+    return h('div', { class: 'stack' },
+      stats([[clubs.length, 'Clubs with room'], [clubs.reduce((n, c) => n + c.free_places, 0), 'Places free'], [joined.size, 'Clubs you belong to']]),
+      search.node,
+      results);
   };
 
   loadInto(list, load, render);
   return { title: 'Open clubs', content };
+}
+
+// A book cover: a coloured binding with the title on a label.
+function cover(club) {
+  if (!club.book_title) return h('div', { class: 'cover cover--blank spine spine--0', 'aria-hidden': 'true' }, h('p', { class: 'cover__label muted' }, 'No book chosen yet'));
+  return h('div', { class: `cover ${spineClass(club.id)}`, role: 'img', 'aria-label': `Book: ${club.book_title} by ${club.book_author}` },
+    h('div', { class: 'cover__label' }, h('p', { class: 'cover__title' }, club.book_title), h('p', { class: 'small muted' }, club.book_author)));
 }
 
 // One club: its book, its places, and (for the host and members) its meetings.
@@ -63,35 +88,43 @@ export async function clubScreen(ctx, id) {
   const content = h('div', { class: 'stack' },
     h('div', { class: 'page-title' },
       h('h1', { tabindex: '-1' }, club.name),
-      h('p', { class: 'book' }, bookLine(club)),
-      h('p', { class: 'small muted' }, placesText(club))),
-    club.description ? h('p', {}, club.description) : null,
-    control,
-    h('h2', { class: 'section-title' }, 'Upcoming meetings'),
-    meetingsView);
+      h('p', { class: 'book' }, bookLine(club))),
+    h('div', { class: 'detail' },
+      h('div', { class: 'detail__main stack' },
+        club.description ? h('p', { class: 'detail__about' }, club.description) : null,
+        control,
+        h('h2', { class: 'section-title' }, 'Upcoming meetings'),
+        meetingsView),
+      h('aside', { class: 'detail__aside stack', 'aria-label': 'About this club' },
+        cover(club),
+        h('dl', { class: 'facts-list' },
+          h('div', {}, h('dt', {}, 'Host'), h('dd', {}, club.host_name)),
+          h('div', {}, h('dt', {}, 'Places'), h('dd', {}, seats(club), h('span', { class: 'small' }, placesText(club))))))));
   return { title: club.name, content };
 }
 
-// "My shelf": the clubs I have joined and the meetings coming up in them.
+// "My shelf": the clubs I have joined and the meetings coming up in my clubs.
 export function mineScreen(ctx) {
   const clubsSlot = h('div', {});
   const meetingsSlot = h('div', {});
+  const nextSlot = h('div', {});
   const content = h('div', { class: 'stack' },
     h('div', { class: 'page-title' },
       h('h1', { tabindex: '-1' }, 'My shelf'),
       h('p', { class: 'lede' }, 'The clubs you belong to, and what is coming up.')),
+    nextSlot,
     h('h2', { class: 'section-title' }, 'Clubs I have joined'), clubsSlot,
     h('h2', { class: 'section-title' }, 'Coming up'), meetingsSlot);
 
-  const loadClubs = () => api('GET', '/me/clubs');
-  const loadMeetings = async () => {
-    const [meetings, clubs] = await Promise.all([api('GET', '/me/meetings'), api('GET', '/me/clubs')]);
-    return { meetings, names: new Map(clubs.map((c) => [c.id, c.name])) };
-  };
+  const upcomingOf = (calendar) => calendar.filter((m) => new Date(m.starts_at) > new Date());
 
   const refresh = () => {
-    loadInto(clubsSlot, loadClubs, renderClubs);
-    loadInto(meetingsSlot, loadMeetings, renderMeetings);
+    loadInto(clubsSlot, () => api('GET', '/me/clubs'), renderClubs);
+    loadInto(nextSlot, () => api('GET', '/me/calendar'), (calendar) => {
+      const upcoming = upcomingOf(calendar);
+      return upcoming.length === 0 ? h('div', {}) : nextUp(upcoming[0]);
+    });
+    loadInto(meetingsSlot, () => api('GET', '/me/calendar'), renderMeetings);
   };
 
   const renderClubs = (clubs) => {
@@ -99,12 +132,18 @@ export function mineScreen(ctx) {
       return emptyView("You haven't joined a club yet", 'Browse the open clubs and pick one that suits you.',
         h('a', { class: 'button', href: '#/clubs' }, 'Browse open clubs'));
     }
-    return h('ul', { class: 'shelf' }, clubs.map((club) => clubRow(club, leaveClub(club, ctx.user, refresh))));
+    return h('div', { class: 'stack' },
+      stats([[clubs.length, 'Clubs joined']]),
+      h('ul', { class: 'shelf' }, clubs.map((club) => clubRow(club, leaveClub(club, ctx.user, refresh)))));
   };
 
-  const renderMeetings = ({ meetings, names }) => {
-    if (meetings.length === 0) return emptyView('Nothing scheduled', 'When a host schedules a meeting in one of your clubs it appears here.');
-    return h('ul', { class: 'meetings' }, meetings.map((m) => meetingCard(m, { clubName: names.get(m.club_id) })));
+  const renderMeetings = (calendar) => {
+    const upcoming = upcomingOf(calendar);
+    if (upcoming.length === 0) {
+      return emptyView('Nothing scheduled', 'When a host schedules a meeting in one of your clubs it appears here, and on the calendar.',
+        h('a', { class: 'button button--quiet', href: '#/calendar' }, 'Open the calendar'));
+    }
+    return h('ul', { class: 'meetings' }, upcoming.map((m) => meetingCard(m, { clubName: m.club_name })));
   };
 
   refresh();

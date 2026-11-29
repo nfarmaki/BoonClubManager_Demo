@@ -1,6 +1,6 @@
 import { h, field } from './dom.js';
 import { api, messageOf } from './api.js';
-import { notice } from './views.js';
+import { notice, shelfArt } from './views.js';
 
 export function loginScreen(ctx) {
   let creating = false;
@@ -67,8 +67,7 @@ export function loginScreen(ctx) {
     form,
     h('div', { class: 'card__alt stack-tight' }, h('h3', { class: 'small muted' }, 'Or use your Google account'), google));
 
-  // A shelf of spines, drawn with CSS. It is decoration only, so screen readers skip it.
-  const shelf = h('ul', { class: 'books', 'aria-hidden': 'true' }, Array.from({ length: 11 }, () => h('li', { class: 'books__spine' })));
+  const shelf = shelfArt();
 
   const facts = [
     ['Join a circle', 'Browse clubs that still have a place free and join with one click.'],

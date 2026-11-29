@@ -81,3 +81,51 @@ test('AC-48 a club\'s meetings are visible to its host and members only, soonest
   assert.equal(thrown(() => s.meetings.listForClub(carol.id, club.id)).status, 403);
   assert.equal(thrown(() => s.meetings.listForClub(alice.id, 999)).status, 404);
 });
+
+test('AC-55 the calendar lists past and future meetings of the clubs a user hosts or has joined, with their role, and nobody else\'s', async () => {
+  const { db, s, alice, bob, carol } = await setup();
+  const mine = s.clubs.createClub(alice.id, { name: 'Alice club', capacity: 5 });
+  const other = s.clubs.createClub(bob.id, { name: 'Bob club', capacity: 5 });
+  const secret = s.clubs.createClub(carol.id, { name: 'Carol club', capacity: 5 });
+  s.memberships.join(alice.id, other.id);
+  s.meetings.createMeeting(alice.id, mine.id, meeting({ startsAt: '2026-12-20T18:00:00Z', topic: 'Hosted later' }));
+  s.meetings.createMeeting(bob.id, other.id, meeting({ startsAt: '2026-12-05T18:00:00Z', topic: 'Joined sooner', tags: ['plot'] }));
+  s.meetings.createMeeting(carol.id, secret.id, meeting({ topic: 'Not for Alice' }));
+  // A meeting that already happened: the API refuses to create one, so it goes in through the data layer.
+  db.prepare("INSERT INTO meetings (club_id, starts_at, place_or_link, topic, questions, tags) VALUES (?, '2026-11-10T18:00:00.000Z', 'Library', 'Already happened', '[]', '[]')").run(mine.id);
+
+  const calendar = s.meetings.listCalendar(alice.id);
+  assert.deepEqual(calendar.map((m) => [m.topic, m.role, m.club_name]), [
+    ['Already happened', 'host', 'Alice club'],
+    ['Joined sooner', 'member', 'Bob club'],
+    ['Hosted later', 'host', 'Alice club'],
+  ]);
+  assert.deepEqual(calendar[1].tags, ['plot']);
+  assert.deepEqual(s.meetings.listCalendar(carol.id).map((m) => m.topic), ['Not for Alice']);
+});
+
+test('AC-57 the demo seed fills a database through the services, with a full club, past meetings and a calendar, and a second run adds nothing', async () => {
+  const { openDb } = require('../src/data/db');
+  const { createServices } = require('../src/services');
+  const { seed, DEMO_PASSWORD } = require('../src/seed');
+  const { fakeHasher, NOW } = require('./helpers');
+  const db = openDb(':memory:');
+  const s = createServices({ db, hasher: fakeHasher, now: () => NOW });
+
+  const first = await seed({ db, services: s, now: () => NOW });
+  assert.equal(first.seeded, true);
+  assert.equal(first.emails.length, 4);
+
+  const eleanor = await s.auth.login({ email: 'eleanor@demo.test', password: DEMO_PASSWORD });
+  const open = s.clubs.listOpenClubs();
+  assert.equal(open.length, 5, 'six clubs, one of them full');
+  assert.ok(!open.some((c) => c.name === 'Slow Reads: Middlemarch'));
+  const calendar = s.meetings.listCalendar(eleanor.id);
+  assert.ok(calendar.some((m) => m.role === 'host') && calendar.some((m) => m.role === 'member'));
+  assert.ok(calendar.some((m) => Date.parse(m.starts_at) < NOW.getTime()), 'has a meeting in the past');
+  assert.ok(calendar.some((m) => Date.parse(m.starts_at) > NOW.getTime()), 'has a meeting in the future');
+
+  const second = await seed({ db, services: s, now: () => NOW });
+  assert.equal(second.seeded, false);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM clubs').get().n, 6);
+});

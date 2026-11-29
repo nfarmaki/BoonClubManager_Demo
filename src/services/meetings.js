@@ -67,6 +67,11 @@ module.exports = function meetingsService({ db, repos, clubs, now }) {
       return repos.meetings.listForClub(db, clubId).map(present);
     },
 
+    // The calendar: past and future meetings of the clubs this user hosts or belongs to.
+    listCalendar(actorId) {
+      return repos.meetings.listCalendar(db, actorId).map(present);
+    },
+
     listUpcomingForUser(actorId) {
       return repos.meetings.listUpcomingForUser(db, actorId, now().toISOString()).map(present);
     },
