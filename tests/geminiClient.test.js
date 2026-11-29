@@ -16,7 +16,7 @@ test('AC-19 the Gemini client sends the notes and the fixed tag list, and return
   };
   const text = await createGeminiClient({ apiKey: 'KEY-123', fetchImpl }).generate({ notes: 'some notes', tags: TAGS });
   assert.equal(text, '{"questions":[],"tags":[]}');
-  assert.match(seen.url, /gemini-2\.5-flash:generateContent$/);
+  assert.match(seen.url, /gemini-flash-lite-latest:generateContent$/);
   const body = JSON.parse(seen.options.body);
   assert.match(body.contents[0].parts[0].text, /some notes/);
   for (const tag of TAGS) assert.match(body.contents[0].parts[0].text, new RegExp(tag));
