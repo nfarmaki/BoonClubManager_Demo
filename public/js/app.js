@@ -11,7 +11,7 @@ import { hostScreen, hostFormScreen } from './host.js';
 
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
-const state = { user: null, config: { google: false, tags: [] } };
+const state = { user: null, config: { google: false, tags: [], maxCapacity: 50 } };
 
 const routes = [
   { match: /^#\/login$/, public: true, screen: loginScreen },

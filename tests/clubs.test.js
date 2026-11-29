@@ -20,6 +20,20 @@ test('AC-6 capacity 0, a fraction, a non-number, an empty name and an unknown bo
   }
 });
 
+test('AC-6 a member limit above 50 is rejected with 400 and a sentence naming the maximum, on create and on edit; 50 is accepted', async () => {
+  const { s, alice, db } = await setup();
+  const tooBig = await thrown(() => s.clubs.createClub(alice.id, club({ capacity: 51 })));
+  assert.equal(tooBig.status, 400);
+  assert.match(tooBig.message, /50/);
+  assert.equal((await thrown(() => s.clubs.createClub(alice.id, club({ capacity: 1_000_000 })))).status, 400);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM clubs')).n, 0);
+
+  const full = await s.clubs.createClub(alice.id, club({ capacity: 50 }));
+  assert.equal(full.capacity, 50);
+  assert.equal((await thrown(() => s.clubs.updateClub(alice.id, full.id, club({ capacity: 51 })))).status, 400);
+  assert.equal((await s.clubs.getClub(full.id)).capacity, 50);
+});
+
 test('AC-6 a club can have a current book and an empty description', async () => {
   const { s, alice } = await setup();
   const book = await s.clubs.createBook(alice.id, { title: 'Dune', author: 'Frank Herbert' });

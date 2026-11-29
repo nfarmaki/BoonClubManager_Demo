@@ -2,13 +2,14 @@
 
 const { badRequest, forbidden, notFound, conflict } = require('../errors');
 const { nonEmptyString } = require('./validate');
+const { MAX_CAPACITY } = require('../constants');
 
 module.exports = function clubsService({ db, repos }) {
   async function parseClubInput(input) {
     const name = nonEmptyString(input.name, 'Club name');
     const description = typeof input.description === 'string' ? input.description.trim() : '';
-    if (!Number.isInteger(input.capacity) || input.capacity < 1) {
-      throw badRequest('Capacity must be a whole number of 1 or more.');
+    if (!Number.isInteger(input.capacity) || input.capacity < 1 || input.capacity > MAX_CAPACITY) {
+      throw badRequest(`Capacity must be a whole number from 1 to ${MAX_CAPACITY}.`);
     }
     const currentBookId = input.currentBookId ?? null;
     if (currentBookId !== null && !(await repos.books.findById(db, currentBookId))) {

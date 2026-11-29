@@ -117,7 +117,7 @@ Every database call is asynchronous behind one small interface (`get`, `all`, `r
 
 ### Clubs
 
-- [AC-6] A signed-in user creates a club with capacity 1 or more and becomes its host; capacity 0 is rejected with 400.
+- [AC-6] A signed-in user creates a club with a member limit from 1 to 50 and becomes its host; a limit of 0 or above 50 is rejected with 400 and a sentence that names the range, on create and on edit.
 - [AC-7] The host edits their club; another user trying the same receives 403 and the club is unchanged.
 - [AC-8] The host deletes their club; another user trying the same receives 403 and the club still exists.
 - [AC-9] The open-clubs list excludes clubs whose member count equals their capacity.

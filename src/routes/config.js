@@ -1,12 +1,12 @@
 'use strict';
 
 const express = require('express');
-const { TAGS } = require('../constants');
+const { TAGS, MAX_CAPACITY } = require('../constants');
 
 // What the browser needs to know before anyone signs in: whether Google sign-in is switched on,
-// and the fixed tag list (kept in one place, on the server).
+// the fixed tag list and the largest member limit (kept in one place, on the server).
 module.exports = function configRoutes({ google }) {
   const router = express.Router();
-  router.get('/config', (req, res) => res.json({ google: Boolean(google), tags: TAGS }));
+  router.get('/config', (req, res) => res.json({ google: Boolean(google), tags: TAGS, maxCapacity: MAX_CAPACITY }));
   return router;
 };

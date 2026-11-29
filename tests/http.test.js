@@ -229,6 +229,7 @@ test('AC-49 the config route is public and says whether Google is on and which t
     assert.equal(res.status, 200);
     assert.equal(res.body.google, false);
     assert.ok(res.body.tags.includes('themes'));
+    assert.equal(res.body.maxCapacity, 50);
   }));
 
 test('AC-50 /health answers 200, the site serves a titled page, and every response carries security headers', () =>

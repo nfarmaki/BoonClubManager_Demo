@@ -42,12 +42,13 @@ export async function hostFormScreen(ctx, id) {
 }
 
 function clubForm(ctx, club) {
+  const maxCapacity = ctx.config.maxCapacity;
   const message = h('div', {});
   const name = field('Club name', textInput({ required: true, autocomplete: 'off', value: club?.name ?? '' }));
   const description = field('What is it about?', (fid) => h('textarea', { id: fid, rows: '3' }, club?.description ?? ''), 'Optional. A sentence or two for people deciding whether to join.');
   const capacity = field('Member limit', (fid, hint) =>
-    h('input', { type: 'number', id: fid, min: '1', step: '1', required: true, inputmode: 'numeric', 'aria-describedby': hint, value: club?.capacity ?? '' }),
-  'How many people can join, you not included.');
+    h('input', { type: 'number', id: fid, min: '1', max: String(maxCapacity), step: '1', required: true, inputmode: 'numeric', 'aria-describedby': hint, value: club?.capacity ?? '' }),
+  `How many people can join, you not included. Up to ${maxCapacity}.`);
   const title = field('Current book', textInput({ autocomplete: 'off', value: club?.book_title ?? '' }), 'Title. Leave title and author empty for no book yet.');
   const author = field('Author', textInput({ autocomplete: 'off', value: club?.book_author ?? '' }));
   const save = h('button', { class: 'button', type: 'submit' }, club ? 'Save changes' : 'Create club');
@@ -62,7 +63,7 @@ function clubForm(ctx, club) {
       const bookAuthor = author.input.value.trim();
       const limit = Number(capacity.input.value);
       if (!name.input.value.trim()) return message.replaceChildren(notice('Give the club a name.', 'error'));
-      if (!Number.isInteger(limit) || limit < 1) return message.replaceChildren(notice('Enter a member limit of 1 or more.', 'error'));
+      if (!Number.isInteger(limit) || limit < 1 || limit > maxCapacity) return message.replaceChildren(notice(`Enter a member limit from 1 to ${maxCapacity}.`, 'error'));
       if (Boolean(bookTitle) !== Boolean(bookAuthor)) return message.replaceChildren(notice('Enter both the book title and the author, or leave both empty.', 'error'));
 
       save.disabled = true;
