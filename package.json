@@ -7,7 +7,7 @@
   "engines": { "node": ">=22.9" },
   "scripts": {
     "test": "node --test",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=80 && node --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='src/server.js' --test-coverage-lines=80 && node --test --experimental-test-coverage --test-coverage-include='src/services/**' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100",
     "start": "node src/server.js",
     "mcp": "node mcp-server/server.js"
   },

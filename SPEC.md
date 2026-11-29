@@ -153,6 +153,8 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 
 - [AC-34] One command runs all tests and reports at least 80% coverage including branches.
 - [AC-35] A secret scan of the repository finds nothing.
+- [AC-38] A bad id, malformed JSON, an unknown address or an unexpected server error returns a JSON body with a readable sentence, and a 500 never contains a stack trace or internal detail.
+- [AC-39] Signing out ends the session, and a protected route then returns 401.
 - [AC-37] Migrations are applied once, in order, each inside a transaction; running them again changes nothing and a failed transaction rolls back completely.
 
 ## Spec vs result
@@ -160,4 +162,4 @@ Request path: browser script → `routes/` (HTTP only) → `services/` (rules, a
 - **Passed:** the service and data layers (accounts, clubs, memberships, meetings) have tests for AC-1 to AC-4, AC-6 to AC-18, AC-36 and AC-37, with 100% line, branch and function coverage on `src/`.
 - **Missed or reinterpreted:** AC-13 is tested on SQLite, where `BEGIN IMMEDIATE` serialises writers; on PostgreSQL the same guarantee needs a row lock (`SELECT ... FOR UPDATE` on the club) inside the transaction.
 - **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
-- **Remaining scope:** HTTP routes and sessions (AC-5), Google sign-in flow, the model feature (AC-19 to AC-25), the MCP tools (AC-26 to AC-28), the UI (AC-29 to AC-33), deployment, and the secret scan (AC-35).
+- **Remaining scope:** Google sign-in flow, the model feature (AC-19 to AC-25), the MCP tools (AC-26 to AC-28), the UI (AC-29 to AC-33), deployment, and the secret scan (AC-35).

@@ -31,6 +31,13 @@ module.exports = function authService({ db, repos, hasher }) {
       return publicUser(user);
     },
 
+    // Who is behind a session? A session whose user no longer exists is no session.
+    getUser(id) {
+      const user = repos.users.findById(db, id);
+      if (!user) throw unauthorized('Please sign in to continue.');
+      return publicUser(user);
+    },
+
     // One person, one account: link by e-mail only when the provider says the address is verified.
     signInWithProvider({ provider, subject, email, emailVerified, displayName }) {
       const known = repos.users.findIdentity(db, provider, subject);
