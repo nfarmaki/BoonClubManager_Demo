@@ -16,4 +16,5 @@ module.exports = {
   forbidden: (message) => new AppError(403, message),
   notFound: (message) => new AppError(404, message),
   conflict: (message) => new AppError(409, message),
+  tooManyRequests: (message) => new AppError(429, message),
 };

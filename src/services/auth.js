@@ -1,6 +1,6 @@
 'use strict';
 
-const { badRequest, unauthorized, forbidden, conflict } = require('../errors');
+const { badRequest, unauthorized, forbidden, conflict, tooManyRequests } = require('../errors');
 const crypto = require('node:crypto');
 const { nonEmptyString } = require('./validate');
 const { LIMITS } = require('../constants');
@@ -14,7 +14,22 @@ const hashToken = (token) => crypto.createHash('sha256').update(token).digest('h
 const publicUser = (u) => ({ id: u.id, email: u.email, displayName: u.display_name });
 
 // hasher is injected ({ hash, verify }) so tests do not need the real bcrypt.
-module.exports = function authService({ db, repos, hasher, now }) {
+module.exports = function authService({ db, repos, hasher, now, loginLimiter }) {
+  // One transaction, so a half-made account is never left behind.
+  const linkProvider = ({ provider, subject, email, emailVerified, displayName }) =>
+    db.transaction(async (tx) => {
+      const known = await repos.users.findIdentity(tx, provider, subject);
+      if (known) return publicUser(await repos.users.findById(tx, known.user_id));
+      if (!emailVerified) throw forbidden('The provider has not verified this e-mail address.');
+      const address = email.trim().toLowerCase();
+      const existing = await repos.users.findByEmail(tx, address);
+      const userId = existing
+        ? existing.id
+        : await repos.users.insert(tx, { email: address, passwordHash: null, displayName: (displayName || address.split('@')[0]).slice(0, LIMITS.displayName) });
+      await repos.users.insertIdentity(tx, userId, provider, subject);
+      return publicUser(await repos.users.findById(tx, userId));
+    });
+
   return {
     // A token acts as exactly one user and has no more rights than that user. The raw token is
     // shown once; only its hash is stored.
@@ -64,10 +79,20 @@ module.exports = function authService({ db, repos, hasher, now }) {
       return publicUser(await repos.users.findById(db, id));
     },
 
-    async login({ email, password }) {
-      const user = typeof email === 'string' ? await repos.users.findByEmail(db, email.trim().toLowerCase()) : undefined;
-      const ok = Boolean(user?.password_hash) && (await hasher.verify(String(password), user.password_hash));
-      if (!ok) throw unauthorized('Invalid email or password.');
+    // `address` is where the request came from; failed attempts are counted per account and address.
+    async login({ email, password }, { address = 'unknown' } = {}) {
+      const normalised = typeof email === 'string' ? email.trim().toLowerCase() : '';
+      const wait = loginLimiter.retryAfterMs(address, normalised);
+      if (wait > 0) throw tooManyRequests(`Too many sign-in attempts. Try again in ${Math.ceil(wait / 60000)} min.`);
+      const user = normalised ? await repos.users.findByEmail(db, normalised) : undefined;
+      const secret = String(password);
+      // A password no one could have registered (see the 72-byte limit) is wrong; it is not worth hashing.
+      const ok = Buffer.byteLength(secret) <= LIMITS.passwordBytes && Boolean(user?.password_hash) && (await hasher.verify(secret, user.password_hash));
+      if (!ok) {
+        loginLimiter.recordFailure(address, normalised);
+        throw unauthorized('Invalid email or password.');
+      }
+      loginLimiter.clear(address, normalised);
       return publicUser(user);
     },
 
@@ -79,17 +104,15 @@ module.exports = function authService({ db, repos, hasher, now }) {
     },
 
     // One person, one account: link by e-mail only when the provider says the address is verified.
-    async signInWithProvider({ provider, subject, email, emailVerified, displayName }) {
-      const known = await repos.users.findIdentity(db, provider, subject);
-      if (known) return publicUser(await repos.users.findById(db, known.user_id));
-      if (!emailVerified) throw forbidden('The provider has not verified this e-mail address.');
-      const address = email.trim().toLowerCase();
-      const existing = await repos.users.findByEmail(db, address);
-      const userId = existing
-        ? existing.id
-        : await repos.users.insert(db, { email: address, passwordHash: null, displayName: (displayName || address.split('@')[0]).slice(0, LIMITS.displayName) });
-      await repos.users.insertIdentity(db, userId, provider, subject);
-      return publicUser(await repos.users.findById(db, userId));
+    async signInWithProvider(profile) {
+      try {
+        return await linkProvider(profile);
+      } catch (error) {
+        // The same person arriving twice at once (a double-clicked button) can make both requests try to
+        // create the account; the database lets one win. The loser tries again and finds what the winner made.
+        if (!isUniqueViolation(error)) throw error;
+        return linkProvider(profile);
+      }
     },
   };
 };

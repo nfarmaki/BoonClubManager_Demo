@@ -196,6 +196,9 @@ Every database call is asynchronous behind one small interface (`get`, `all`, `r
 - [AC-65] Two registrations for the same e-mail at the same moment give one account and one 409; any other database failure is still reported as a failure.
 - [AC-66] A meeting more than two years ahead is refused with 400, on create and on edit.
 - [AC-67] An id larger than 2147483647 (a PostgreSQL integer) is refused as not valid over HTTP and in the MCP tools, instead of reaching the database.
+- [AC-68] Five failed sign-ins for one account from one address block further attempts for it from that address for 15 minutes, with a 429 and a sentence that says how long; 20 failures from one address block that address for every account. Other accounts and other addresses are not affected, and a good sign-in clears the account's count.
+- [AC-69] A password longer than 72 bytes (what bcrypt reads) is treated as wrong at sign-in without being hashed, and with the real hasher a 72-byte password works.
+- [AC-70] Two first-time Google sign-ins for the same person at the same moment give one account, one identity and the same user; a duplicate-key error while linking is retried once and any other error is reported.
 
 ## Spec vs result
 

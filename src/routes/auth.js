@@ -13,7 +13,7 @@ module.exports = function authRoutes({ auth }) {
   });
 
   router.post('/auth/login', async (req, res) => {
-    const user = await auth.login(req.body ?? {});
+    const user = await auth.login(req.body ?? {}, { address: req.ip });
     await startSession(req, user.id);
     res.json(user);
   });

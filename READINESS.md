@@ -59,6 +59,7 @@ The page is plain HTML, one stylesheet pair and nine small JavaScript modules, w
 - Passwords are stored as bcrypt hashes (AC-1); login errors do not say which half was wrong.
 - The session cookie is `httpOnly`, `sameSite=lax` and `secure` in production; Express trusts Render's proxy so the secure flag works. Sessions expire after seven days and are kept in the database.
 - Content Security Policy allows only the site's own scripts and styles; also `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and no `X-Powered-By`.
+- Sign-in attempts are rate limited (AC-68), passwords are capped at bcrypt's 72 bytes (AC-69), and every text has a length limit (AC-63).
 - Authorization is in the service layer, so the web API and the MCP tools cannot disagree (AC-5, AC-7, AC-8 and AC-47). A request body is limited to 100 KB.
 - A Google sign-in links to an existing account only when Google says the e-mail is verified (AC-3, AC-4).
 - All SQL uses placeholders; the interface turns `?` into `$1, $2` for PostgreSQL.
@@ -67,7 +68,7 @@ The page is plain HTML, one stylesheet pair and nine small JavaScript modules, w
 ## Known gaps, ranked by risk
 
 1. **The PostgreSQL SQL and driver have not run against a real PostgreSQL server in tests.** They are tested against a fake pool (AC-62), but the public site does run on Neon and registering, joining and the Google sign-in worked there by hand. A last-place race on Postgres (AC-13) is protected by a row lock that I have not stress-tested.
-2. **No rate limit on sign-in.** Someone can try passwords as fast as the server answers. Fix: a small per-address limiter.
+2. **Sign-in guessing is slowed, not stopped.** Five failures per account and address, and 20 per address, block for 15 minutes (AC-68). The counts are in the server's memory, so a restart clears them and several servers would not share them; creating accounts (registration) is not limited.
 3. **`/health` does not check the database**, so it says "ok" when only the web server is up.
 4. **The request waterfall and page speed on the public site are not measured**, and the keyboard flow has been checked in headless Chromium and not yet by a person on a real browser and phone.
 5. **The demo accounts share one published password.** They exist only if the seed was run against the public database; remove them or change the password if that matters.
