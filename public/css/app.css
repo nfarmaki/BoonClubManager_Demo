@@ -317,6 +317,20 @@ fieldset { border: var(--border-width) solid var(--color-border); border-radius:
 /* The hidden attribute must win over any display rule a component sets. */
 [hidden] { display: none !important; }
 
+/* The sign-out confirmation */
+.dialog {
+  margin: auto;
+  max-width: min(var(--measure), calc(100% - var(--space-6)));
+  padding: var(--space-5);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.dialog::backdrop { background: var(--color-bg); opacity: 0.8; }
+.dialog h2 { margin-bottom: var(--space-2); }
+.dialog__actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-4); }
+
 /* Sign-in: a welcome on one side, a library card on the other */
 .welcome { display: grid; gap: var(--space-6); }
 .welcome__title { font-size: calc(var(--text-2xl) * 1.25); line-height: 1.15; }

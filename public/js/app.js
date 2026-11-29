@@ -41,7 +41,21 @@ function drawNav(current) {
   nav.replaceChildren(
     link('#/clubs', 'Open clubs'), link('#/mine', 'My shelf'), link('#/host', 'Host'),
     h('span', { class: 'who' }, state.user.displayName),
-    h('button', { type: 'button', onclick: signOut }, 'Sign out'));
+    h('button', { type: 'button', onclick: askToSignOut }, 'Sign out'));
+}
+
+// Signing out asks first, in a dialog the keyboard can use: Esc or "Stay signed in" cancels, and
+// the safe choice has the focus when it opens.
+function askToSignOut() {
+  const dialog = h('dialog', { class: 'dialog', 'aria-labelledby': 'signout-title' },
+    h('h2', { id: 'signout-title' }, 'Sign out?'),
+    h('p', { class: 'muted' }, 'To get back in you will need your e-mail and password, or your Google account.'),
+    h('div', { class: 'dialog__actions' },
+      h('button', { class: 'button', type: 'button', autofocus: true, onclick: () => dialog.close() }, 'Stay signed in'),
+      h('button', { class: 'button button--quiet', type: 'button', onclick: () => { dialog.close(); signOut(); } }, 'Yes, sign out')));
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
 }
 
 async function signOut() {

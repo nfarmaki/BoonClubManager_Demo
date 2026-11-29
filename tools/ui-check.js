@@ -20,6 +20,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const acFor = (name) => {
   if (/^no horizontal scroll/.test(name)) return 'AC-32';
+  if (/^signing out/.test(name)) return 'AC-53';
   if (/^(loading state|empty state|network failure|Try again)/.test(name)) return 'AC-29';
   if (/^a refused join/.test(name)) return 'AC-30';
   if (/model|suggest/i.test(name)) return 'AC-31';
@@ -204,7 +205,20 @@ async function main() {
   await acrossWidths('08-my-shelf', 'my shelf');
 
   // ---------- host: sign in as alice via UI, then manage a club ----------
-  await page.click('button:has-text("Sign out")'); await page.waitForSelector('input[type=email]');
+  await page.click('nav button:has-text("Sign out")');
+  await page.waitForSelector('dialog[open]');
+  check('signing out asks first', (await page.textContent('dialog')).includes('Sign out?'));
+  check('signing out: the safe choice has the focus', await page.evaluate(() => document.activeElement.textContent === 'Stay signed in'));
+  await shot('16-sign-out-confirm');
+  await page.keyboard.press('Escape');
+  check('signing out: Esc cancels and the visitor stays signed in', (await page.locator('dialog').count()) === 0 && (await page.locator('nav .who').count()) === 1);
+  await page.click('nav button:has-text("Sign out")');
+  await page.click('dialog button:has-text("Stay signed in")');
+  check('signing out: Stay signed in keeps the session', page.url().includes('#/mine') && (await page.locator('nav .who').count()) === 1);
+  await page.click('nav button:has-text("Sign out")');
+  await page.click('dialog button:has-text("Yes, sign out")');
+  await page.waitForSelector('input[type=email]');
+  check('signing out: confirming returns to the sign-in screen', page.url().endsWith('#/login'));
   await page.fill('input[type=email]', 'alice@example.com'); await page.fill('input[type=password]', 'password-1'); await page.keyboard.press('Enter');
   await page.waitForSelector('.shelf');
   await page.goto(`${base}/#/host`); await page.waitForSelector('.shelf');
