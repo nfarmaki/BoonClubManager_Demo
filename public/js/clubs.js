@@ -1,6 +1,7 @@
 import { h, field, announce } from './dom.js';
 import { api, ApiError } from './api.js';
 import { loadInto, emptyView, notice, spineClass } from './views.js';
+import { hostAvatar } from './avatars.js';
 import { clubRow, joinClub, leaveClub, meetingCard, placesText, bookLine, seats, stats, nextUp } from './shared.js';
 
 // "Open clubs": every club that still has a free place, with a summary and a search.
@@ -98,7 +99,7 @@ export async function clubScreen(ctx, id) {
       h('aside', { class: 'detail__aside stack', 'aria-label': 'About this club' },
         cover(club),
         h('dl', { class: 'facts-list' },
-          h('div', {}, h('dt', {}, 'Host'), h('dd', {}, club.host_name)),
+          h('div', {}, h('dt', {}, 'Host'), h('dd', { class: 'byline' }, hostAvatar(club), club.host_name)),
           h('div', {}, h('dt', {}, 'Places'), h('dd', {}, seats(club), h('span', { class: 'small' }, placesText(club))))))));
   return { title: club.name, content };
 }

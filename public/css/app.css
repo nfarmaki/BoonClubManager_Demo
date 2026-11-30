@@ -126,7 +126,7 @@ a:hover { color: var(--color-accent-strong); }
 }
 .nav a:hover, .nav button:hover { color: var(--color-accent-strong); }
 .nav a[aria-current="page"] { border-bottom-color: var(--color-accent); }
-.nav .who { font-size: var(--text-sm); color: var(--color-text-muted); }
+.nav .who { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-text-muted); }
 
 main {
   padding-block: var(--space-6) var(--space-7);
@@ -586,3 +586,57 @@ fieldset { border: var(--border-width) solid var(--color-border); border-radius:
   .cal__agenda, .cal__none:not(.cal__none--grid) { display: none; }
   .cal__none--grid { display: block; }
 }
+
+/* Avatars: a picture on a coloured circle, or initials. The colours are the book spine colours. */
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: var(--radius-round);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  color: var(--color-on-avatar);
+}
+.avatar svg { width: 60%; height: 60%; }
+.avatar--sm { width: var(--avatar-sm); height: var(--avatar-sm); font-size: var(--text-sm); }
+.avatar--lg { width: var(--avatar-lg); height: var(--avatar-lg); font-size: var(--text-xl); }
+.avatar--plain { color: var(--color-text); background: var(--color-surface-raised); border: var(--border-width) solid var(--color-border); }
+.byline { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+/* The profile page */
+.profile {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--card-min)), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.profile__preview { display: flex; align-items: center; gap: var(--space-3); }
+.profile .form > .button { align-self: flex-start; }
+.profile__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.picker { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.picker__option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-min);
+  height: var(--touch-min);
+  padding: 0;
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.picker__option svg { width: 60%; height: 60%; }
+.picker__option--colour { border-radius: var(--radius-round); }
+.picker__option[aria-pressed="true"] { border-color: var(--color-accent-strong); box-shadow: 0 0 0 var(--focus-width) var(--color-accent); }
+
+/* After the picker rules on purpose: a colour swatch is a picker button with a tint, and the tint must win. */
+.tint--crimson { background: var(--spine-0); }
+.tint--forest { background: var(--spine-1); }
+.tint--navy { background: var(--spine-2); }
+.tint--plum { background: var(--spine-3); }
+.tint--brass { background: var(--spine-4); }
+.tint--slate { background: var(--spine-5); }

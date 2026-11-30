@@ -11,7 +11,7 @@ const REPO = path.join(__dirname, '..');
 const { openDb } = require(`${REPO}/src/data/db`);
 const { createServices } = require(`${REPO}/src/services`);
 const { AppError } = require(`${REPO}/src/errors`);
-const { TAGS, MAX_CAPACITY, LIMITS } = require(`${REPO}/src/constants`);
+const { TAGS, MAX_CAPACITY, LIMITS, AVATAR_ICONS, AVATAR_COLORS } = require(`${REPO}/src/constants`);
 const { chromium } = require('playwright');
 
 const hasher = { hash: async (p) => `h:${p}`, verify: async (p, h) => h === `h:${p}` };
@@ -19,6 +19,8 @@ const SHOTS = process.env.SHOTS_DIR || path.join(require('node:os').tmpdir(), 'b
 fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const acFor = (name) => {
+  if (/^profile:/.test(name)) return 'AC-80';
+  if (/^host avatar/.test(name)) return 'AC-77';
   if (/^no horizontal scroll/.test(name)) return 'AC-32';
   if (/^signing out/.test(name)) return 'AC-53';
   if (/^(calendar|my shelf:)/.test(name)) return 'AC-58';
@@ -58,17 +60,20 @@ async function main() {
   const day = 86400000;
   await s.meetings.createMeeting(alice.id, c1.id, { startsAt: new Date(Date.now() + 3 * day).toISOString(), placeOrLink: 'Library, reading room 2', topic: 'Chapters 1 to 5', questions: ['Is Paul a hero?', 'What is the spice?', 'Why the desert?'], tags: ['themes', 'history'] });
 
+  await s.profile.update(carol.id, { avatar: { icon: 'key', color: 'navy' } });
   let sessionUser = null;
   const override = {};
   const api = async (method, url, body) => {
     const u = url.replace(/^\/api/, '').split('?')[0];
     let m;
-    if (u === '/config') return [200, { google: false, tags: TAGS, maxCapacity: MAX_CAPACITY, limits: LIMITS }];
+    if (u === '/config') return [200, { google: false, tags: TAGS, maxCapacity: MAX_CAPACITY, limits: LIMITS, avatars: { icons: AVATAR_ICONS, colors: AVATAR_COLORS } }];
     if (u === '/auth/login') { const user = await s.auth.login(body); sessionUser = user; return [200, user]; }
     if (u === '/auth/register') { const user = await s.auth.register(body); sessionUser = user; return [201, user]; }
     if (u === '/auth/logout') { sessionUser = null; return [204, null]; }
     if (!sessionUser) throw new AppError(401, 'Please sign in to continue.');
     const id = sessionUser.id;
+    if (u === '/me' && method === 'PATCH') return [200, await s.profile.update(id, body)];
+    if (u === '/me/password') { await s.profile.changePassword(id, body); return [204, null]; }
     if (u === '/me') return [200, await s.auth.getUser(id)];
     if (u === '/clubs' && method === 'GET') return [200, await s.clubs.listOpenClubs()];
     if (u === '/clubs' && method === 'POST') return [201, await s.clubs.createClub(id, body)];
@@ -335,6 +340,92 @@ async function main() {
   // not the host
   await page.goto(`${base}/#/host/3`); await page.waitForSelector('.notice--error');
   check('managing someone else\'s club is refused with a sentence', (await page.textContent('.notice--error')).includes('Only the host'));
+
+  // ---------- profile ----------
+  await page.goto(`${base}/#/clubs`); await page.reload(); await page.waitForSelector('.shelf');
+  const cardAvatars = await page.evaluate(() => [...document.querySelectorAll('.shelf__item')].map((li) => ({ host: li.textContent.match(/Hosted by ([A-Za-z]+)/)?.[1], svg: Boolean(li.querySelector('.avatar svg')), initials: li.querySelector('.avatar')?.textContent.trim() })));
+  check('host avatar: a club card shows the host\'s picked icon, or their initials when none is picked', cardAvatars.some((c) => c.host === 'Carol' && c.svg) && cardAvatars.some((c) => c.host === 'Alice' && !c.svg && c.initials === 'A'), JSON.stringify(cardAvatars));
+  check('profile: the menu has a Profile tab', (await page.locator('.nav a:has-text("Profile")').count()) === 1);
+  await page.click('.nav a:has-text("Profile")');
+  await page.waitForSelector('h1:has-text("Your profile")');
+  check('profile: the tab opens the page, sets the title and moves the focus to the heading', page.url().endsWith('#/profile') && (await page.title()).startsWith('Profile') && (await page.evaluate(() => document.activeElement.tagName === 'H1')));
+  check('profile: before an avatar is chosen the menu and the preview show initials', (await page.locator('.nav .avatar').textContent()).trim() === 'A' && (await page.locator('.avatar--lg').textContent()).trim() === 'A' && (await page.locator('.nav .avatar svg').count()) === 0);
+  check('profile: the e-mail is shown and cannot be edited', (await page.textContent('main')).includes('alice@example.com') && (await page.locator('input[type=email]').count()) === 0);
+  await acrossWidths('20-profile', 'profile page');
+  await shot('20-profile');
+
+  check('profile: the name field stops typing at 60 characters', (await page.getAttribute('label:has-text("Display name") + input, label:has-text("Display name") + .hint + input', 'maxlength')) === '60');
+  await page.fill('label:has-text("Display name") + input, label:has-text("Display name") + .hint + input', '   ');
+  await page.click('button:has-text("Save name")');
+  await page.waitForSelector('.notice--error');
+  check('profile: an empty name is refused with a sentence and the old name stays', (await page.textContent('.notice--error')) === 'Display name is required.' && (await page.textContent('.nav .who')).includes('Alice'));
+  await page.fill('label:has-text("Display name") + input, label:has-text("Display name") + .hint + input', 'Alice Archer');
+  await page.click('button:has-text("Save name")');
+  await page.waitForSelector('.notice--success');
+  check('profile: saving a new name says so and updates the menu without a reload', (await page.textContent('.notice--success')) === 'Name saved.' && (await page.textContent('.nav .who')).includes('Alice Archer'));
+
+  check('profile: the avatar picker offers 16 icons and 6 colours', (await page.locator('[aria-label="Avatar icon"] button').count()) === 16 && (await page.locator('[aria-label="Avatar colour"] button').count()) === 6);
+  const strokes = await page.evaluate(() => [...document.querySelectorAll('[aria-label="Avatar icon"] button')].map((b) => {
+    const svg = b.querySelector('svg'); const stroke = svg ? getComputedStyle(svg).stroke : 'none';
+    return { label: b.getAttribute('aria-label'), stroke, tile: getComputedStyle(b).backgroundColor, paths: svg ? svg.querySelectorAll('path').length : 0 };
+  }));
+  const hidden = strokes.filter((x) => x.paths === 0 || x.stroke === 'none' || x.stroke === x.tile);
+  check('profile: every picker icon is drawn with a visible stroke that differs from its tile', hidden.length === 0, JSON.stringify(hidden.slice(0, 3)));
+  await page.click('button:has-text("Save avatar")');
+  await page.waitForSelector('.notice--error');
+  check('profile: saving an avatar with nothing picked says what to do', (await page.textContent('.notice--error')) === 'Pick an icon and a colour first.');
+  await page.focus('[aria-label="Avatar icon"] button[aria-label="Quill"]'); await page.keyboard.press('Space');
+  check('profile: keyboard only: Space picks an icon and marks it pressed', (await page.getAttribute('button[aria-label="Quill"]', 'aria-pressed')) === 'true');
+  await page.focus('[aria-label="Avatar colour"] button[aria-label="Plum"]'); await page.keyboard.press('Enter');
+  check('profile: keyboard only: Enter picks a colour and the preview follows', (await page.getAttribute('button[aria-label="Plum"]', 'aria-pressed')) === 'true' && (await page.locator('.avatar--lg svg').count()) === 1);
+  const ring = await page.evaluate(() => { const b = document.querySelector('button[aria-label="Quill"]'); b.focus(); const c = getComputedStyle(b); return { w: c.outlineWidth, st: c.outlineStyle }; });
+  check('profile: keyboard only: a focused picker button has a visible focus ring', ring.st !== 'none' && parseFloat(ring.w) >= 2, JSON.stringify(ring));
+  await page.click('button:has-text("Save avatar")');
+  const avatarNote = 'section:has(h2:has-text("Avatar")) .notice--success';
+  await page.waitForSelector(avatarNote);
+  check('profile: saving the avatar shows it in the menu at once', (await page.textContent(avatarNote)) === 'Avatar saved.' && (await page.locator('.nav .avatar svg').count()) === 1);
+  await shot('21-profile-avatar');
+  await page.reload(); await page.waitForSelector('h1:has-text("Your profile")');
+  check('profile: the avatar and the name are still there after a reload', (await page.locator('.nav .avatar svg').count()) === 1 && (await page.textContent('.nav .who')).includes('Alice Archer'));
+  await page.click('button:has-text("Use my initials")');
+  await page.waitForSelector('.notice--success:has-text("initials")');
+  check('profile: Use my initials clears the avatar', (await page.locator('.nav .avatar svg').count()) === 0 && (await page.locator('.nav .avatar').textContent()).trim() === 'AA');
+
+  const pw = (label) => `label:has-text("${label}") + input, label:has-text("${label}") + .hint + input`;
+  await page.fill(pw('Current password'), 'not-my-password'); await page.fill(pw('New password'), 'brand-new-3');
+  await page.click('button:has-text("Change password")');
+  await page.waitForSelector('.notice--error:has-text("current password")');
+  check('profile: a wrong current password gets a sentence and the person stays signed in', (await page.evaluate(() => fetch('/api/me').then((r) => r.status))) === 200 && page.url().endsWith('#/profile'));
+  await page.fill(pw('Current password'), 'password-1'); await page.fill(pw('New password'), 'short');
+  await page.click('button:has-text("Change password")');
+  await page.waitForSelector('.notice--error:has-text("at least 8")');
+  check('profile: a new password that is too short is refused with the rule', true);
+  await page.fill(pw('New password'), 'brand-new-3');
+  await page.click('button:has-text("Change password")');
+  await page.waitForSelector('.notice--success:has-text("Password changed")');
+  check('profile: a changed password says so and empties the fields', (await page.inputValue(pw('Current password'))) === '' && (await page.inputValue(pw('New password'))) === '');
+  await shot('22-profile-password');
+
+  override['GET /me'] = { status: 500, body: { error: 'The profile could not be loaded.' } };
+  await page.click('.nav a:has-text("Open clubs")'); await page.waitForSelector('.shelf');
+  await page.click('.nav a:has-text("Profile")');
+  await page.waitForSelector('.state--error');
+  check('profile: a failed load shows the reason with a Try again button', (await page.textContent('.state--error')).includes('The profile could not be loaded.') && (await page.locator('.state--error button:has-text("Try again")').count()) === 1);
+  delete override['GET /me'];
+  await page.click('.state--error button:has-text("Try again")');
+  await page.waitForSelector('h1:has-text("Your profile")');
+  check('profile: Try again loads the page', true);
+
+  const social = await s.auth.signInWithProvider({ provider: 'google', subject: 'g-ui', email: 'reader@example.com', emailVerified: true });
+  const alicePrev = sessionUser; sessionUser = social;
+  await page.reload(); await page.waitForSelector('h1:has-text("Your profile")');
+  check('profile: a Google-only account is offered "Set a password" with no current-password field', (await page.locator('h2:has-text("Set a password")').count()) === 1 && (await page.locator('label:has-text("Current password")').count()) === 0 && (await page.textContent('main')).includes('Google'));
+  await page.fill(pw('New password'), 'first-password');
+  await page.click('button:has-text("Set password")');
+  await page.waitForSelector('.notice--success:has-text("Password set")');
+  check('profile: setting a first password says so and the heading becomes Change password', (await page.locator('h2:has-text("Change password")').count()) === 1);
+  sessionUser = alicePrev;
+  await page.reload(); await page.waitForSelector('h1:has-text("Your profile")');
 
   // ---------- accessibility measurements ----------
   await page.goto(`${base}/#/host/1`); await page.waitForSelector('form');

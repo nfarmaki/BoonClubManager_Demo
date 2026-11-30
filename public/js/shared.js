@@ -4,6 +4,7 @@
 import { h, formatWhen, announce } from './dom.js';
 import { api, messageOf } from './api.js';
 import { notice, spineClass } from './views.js';
+import { hostAvatar } from './avatars.js';
 
 export const freePlaces = (club) => club.capacity - club.member_count;
 
@@ -84,7 +85,7 @@ export function clubRow(club, control, note = null) {
         h('h2', { class: 'shelf__title' }, h('a', { href: `#/clubs/${club.id}` }, club.name)),
         h('p', { class: 'book' }, bookLine(club)),
         club.description ? h('p', { class: 'shelf__about' }, club.description) : null,
-        h('p', { class: 'small muted' }, `Hosted by ${club.host_name}`),
+        h('p', { class: 'small muted byline' }, hostAvatar(club), `Hosted by ${club.host_name}`),
         h('div', { class: 'shelf__seats' }, seats(club), h('span', { class: 'small muted' }, placesText(club))),
         note),
       control));

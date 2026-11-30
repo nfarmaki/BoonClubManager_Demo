@@ -8,6 +8,8 @@ import { loginScreen } from './login.js';
 import { clubsScreen, clubScreen, mineScreen } from './clubs.js';
 import { calendarScreen } from './calendar.js';
 import { hostScreen, hostFormScreen } from './host.js';
+import { profileScreen } from './profile.js';
+import { avatarEl } from './avatars.js';
 
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
@@ -22,6 +24,7 @@ const routes = [
   { match: /^#\/host$/, screen: hostScreen },
   { match: /^#\/host\/new$/, screen: hostFormScreen },
   { match: /^#\/host\/(\d+)$/, screen: hostFormScreen },
+  { match: /^#\/profile$/, screen: profileScreen },
 ];
 
 function navigate(hash) {
@@ -33,6 +36,8 @@ const ctx = {
   get user() { return state.user; },
   get config() { return state.config; },
   setUser: (user) => { state.user = user; },
+  // The person changed something about themselves: the menu shows the new name and avatar at once.
+  userChanged: (user) => { state.user = user; drawNav(location.hash || '#/clubs'); },
   navigate,
   refresh: () => render(),
 };
@@ -41,8 +46,8 @@ function drawNav(current) {
   if (!state.user) return nav.replaceChildren();
   const link = (hash, text) => h('a', { href: hash, 'aria-current': current === hash || current.startsWith(`${hash}/`) ? 'page' : null }, text);
   nav.replaceChildren(
-    link('#/clubs', 'Open clubs'), link('#/mine', 'My shelf'), link('#/calendar', 'Calendar'), link('#/host', 'Host'),
-    h('span', { class: 'who' }, state.user.displayName),
+    link('#/clubs', 'Open clubs'), link('#/mine', 'My shelf'), link('#/calendar', 'Calendar'), link('#/host', 'Host'), link('#/profile', 'Profile'),
+    h('span', { class: 'who' }, avatarEl({ name: state.user.displayName, avatar: state.user.avatar }), state.user.displayName),
     h('button', { type: 'button', onclick: askToSignOut }, 'Sign out'));
 }
 
