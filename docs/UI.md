@@ -55,6 +55,13 @@ A screen that only handles "it worked" is a screen that lies to the user on the 
 - [x] **The user can tell the model's suggestion from a fact.** It is labelled as a suggestion, not presented as data the app knows.
   - how I checked: Automated: `node tools/ui-check.js` drives headless Chromium through every screen against the real services with a fake model (57/57 checks passed). Suggestions appear in the editable form with a notice saying they are suggestions from a model and nothing is saved until the host saves the meeting; `12-model-success.png`. The fake model was used here; the real Gemini API has not been called yet.
 
+## The profile page and avatars
+
+- `#/profile` has four cards: Name, Avatar, Change password (or "Set a password" for a Google-only account) and Sign-in (e-mail and ways to sign in, read only). Each card saves on its own and says what happened ("Name saved.", "Avatar saved."); errors are sentences.
+- An avatar is a picture on a coloured circle, or the person's initials until they pick one. The 16 pictures are small SVG outlines drawn in the text colour; the 6 colours are the book spine colours. The picture colour is a token (`--color-on-avatar`) and `tools/contrast.js` checks it against every avatar colour (AC-79). It shows in the menu and beside "Hosted by" on club cards and the club page.
+- Keyboard: every picker button is a real button (`aria-pressed`) with the same visible focus ring as the rest of the site. How I checked: `node tools/ui-check.js` (AC-80), including a check that every picker icon has a visible stroke different from its tile.
+- ![Profile page at 1280 px, avatar saved](screenshots/21-profile-avatar.png)
+
 ## Decisions
 
 - [x] **Dark mode, or a written decision not to have one.**

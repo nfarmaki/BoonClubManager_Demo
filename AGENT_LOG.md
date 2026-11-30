@@ -37,3 +37,18 @@
 **Result:** The public site answers `/health`, and registering, signing in and Google sign-in work on it. The PostgreSQL driver is tested against a fake pool only, which is listed in `READINESS.md` as the first known gap.
 
 **What I corrected:** a test that raced the sign-out dialog closing (the check was wrong, not the app); the UI criteria had no test under `tests/`, so I added tests that run the browser check; a few acceptance-criterion numbers I had cited wrongly in `READINESS.md`.
+
+## Session 4 — Profile page
+
+**Date:** 2026-11-30
+
+**Goal:** Let a signed-in person edit their own details: display name, avatar and password (colour themes were designed too, and are left for a later release).
+
+**Actions:** Talked through the idea first: what to allow (no e-mail change, no photo upload, and why), avatar and theme options, a clickable mockup in the chat, and a written design and plan (`docs/superpowers/`). Then built it in order with the tests first: migration 004 and the avatar lists, the profile service, the two routes, a contrast check for the avatar picture, and the screen.
+
+**Changes made:** `migrations/*/004_profile.sql`, `src/services/profile.js`, `publicUser.js`, `validate.js` (one password rule for sign-up and change), `src/routes/auth.js`, `public/js/profile.js`, `public/js/avatars.js`, the menu and club cards, AC-72 to AC-80 in SPEC.md.
+
+**Result:** the new service tests and the browser check (114 checks) pass. The HTTP tests for the new routes could not run where the code was written (no `express` installed there), so they need a run on a full install.
+
+**What I corrected:** my first avatar colour circles were empty because a later CSS rule overrode them (found by looking at the screenshot); the first draft of one browser check read an older success message and failed although the app was right.
+

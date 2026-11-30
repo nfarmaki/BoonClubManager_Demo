@@ -20,6 +20,7 @@ Users are readers who join reading circles and hosts who run them. Any signed-in
 - No payments, no e-mail or push notifications, no calendar export.
 - No admin role: nobody can edit another host's club.
 - No book catalogue import or cover images; books are typed in by hosts.
+- No photo uploads and no e-mail changes on the profile page: an avatar is picked from a fixed set, and the e-mail stays as registered because it is what ties a Google account and a password to the same person.
 - No native mobile app; only a responsive web interface.
 - No real-time updates; users reload or re-open a screen to see changes.
 
@@ -36,7 +37,7 @@ Users are readers who join reading circles and hosts who run them. Any signed-in
 
 ## Entities
 
-- `users`: id, email (unique), password_hash (null for social-only accounts), display_name, created_at.
+- `users`: id, email (unique), password_hash (null for social-only accounts), display_name, avatar_icon and avatar_color (both null until the person picks an avatar), created_at.
 - `auth_identities`: id, user_id, provider, provider_subject, unique on (provider, provider_subject).
 - `books`: id, title, author, created_by (user id).
 - `clubs`: id, host_id (user id), current_book_id, name, description, capacity (at least 1).
@@ -67,6 +68,7 @@ Users are readers who join reading circles and hosts who run them. Any signed-in
 - Local: sign-up and sign-in with e-mail and password; the password is stored as a bcrypt hash; a successful sign-in creates a server-side session.
 - Provider: Google sign-in with the OpenID Connect authorization-code flow and a verified `state` value. The OAuth client stays in Testing mode. Provider sign-in is demonstrated on the stable deployed URL and every redirect URI is registered exactly.
 - Linking: one person has one `users` row. A Google identity is stored in `auth_identities`. If the provider reports the e-mail as verified and a user with that address exists, the identity is linked to that user. If the e-mail is not verified, no link is made and sign-in is refused. Both ways end in the same kind of session.
+- Profile: a signed-in person may change their own display name, avatar (an icon and a colour from fixed lists) and password, and nothing else. Changing a password needs the current one; an account made through Google has no password yet and may set a first one. Wrong current passwords are counted like failed sign-ins. Routes: `PATCH /api/me`, `POST /api/me/password`.
 - Authorization lives in the service layer: only the host may edit or delete their club or manage its meetings; a user may only create or delete their own membership.
 
 ## MCP tools
@@ -86,7 +88,7 @@ The server grew out of Exercise 1: the protocol loop is the same, and the two Ex
 ## UI
 
 - Stack: responsive HTML, CSS and vanilla JavaScript modules served by Express (no build step, no inline styles or scripts, so the CSP stays strict), with colour, spacing, type and radius from one design-tokens file. Look: dark academia (walnut, parchment and brass, serif type, a coloured book spine on each club). Dark only, by decision (see `docs/UI.md`).
-- Screens, at hash addresses: Sign in or create account (`#/login`), Open clubs (`#/clubs`), Club detail (`#/clubs/:id`: book, places left, meetings, join or leave), My shelf (`#/mine`, with the next meeting), Calendar (`#/calendar`, a month of meetings in my clubs), Clubs I host (`#/host`), Create or manage a club with meetings and the model assist (`#/host/new`, `#/host/:id`).
+- Screens, at hash addresses: Sign in or create account (`#/login`), Open clubs (`#/clubs`), Club detail (`#/clubs/:id`: book, places left, meetings, join or leave), My shelf (`#/mine`, with the next meeting), Calendar (`#/calendar`, a month of meetings in my clubs), Clubs I host (`#/host`), Profile (`#/profile`: name, avatar, password, and the sign-in details), Create or manage a club with meetings and the model assist (`#/host/new`, `#/host/:id`).
 - Every data screen has loading, empty, error and success states; errors are readable sentences.
 - Works at 380, 768 and 1280 pixels wide without horizontal scrolling, and the main flow works by keyboard with a visible focus. Text contrast is at least 4.5:1, measured with a named tool recorded in `docs/UI.md`.
 
@@ -200,6 +202,14 @@ Every database call is asynchronous behind one small interface (`get`, `all`, `r
 - [AC-69] A password longer than 72 bytes (what bcrypt reads) is treated as wrong at sign-in without being hashed, and with the real hasher a 72-byte password works.
 - [AC-70] Two first-time Google sign-ins for the same person at the same moment give one account, one identity and the same user; a duplicate-key error while linking is retried once and any other error is reported.
 - [AC-71] Clubs I host shows a summary (clubs hosted, members in all, next meeting), and every club on the shelf lists carries its book cover and either its next meeting or a sentence saying none is scheduled; club lists show two columns when there is room and one on a phone.
+- [AC-72] A person changes their display name: it is trimmed and saved; empty, longer than 60 characters or non-text is refused with 400 and nothing changes; a request that names anything but `displayName` or `avatar` (the e-mail, an id, a password hash) is refused with 400 and the e-mail never changes.
+- [AC-73] A person picks an avatar from the fixed lists (16 icons, 6 colours) or clears it to go back to initials; an icon or colour not on the lists, or a half avatar, is refused with 400 and nothing is stored; a stored avatar that is no longer on the lists is not shown.
+- [AC-75] Changing a password needs the right current password (wrong, missing or non-text gives 400, never 401, so the person stays signed in); the new password follows the sign-up rules; an account without a password sets a first one without a current one; five wrong current passwords from one address lock further attempts with 429.
+- [AC-76] The profile routes need a signed-in session (401 otherwise), and a session whose user no longer exists is treated as signed out.
+- [AC-77] Every club read carries its host's avatar, and club cards and the club page show it (or the host's initials).
+- [AC-78] Migration 004 adds the two avatar columns, empty for every existing user, in both the SQLite and PostgreSQL sets.
+- [AC-79] The picture colour inside an avatar has at least 3:1 contrast against each of the six avatar colours, measured by `tools/contrast.js`.
+- [AC-80] The Profile screen: a menu tab; a heading that takes focus; name, avatar and password save separately and say what happened; the menu shows a new name or avatar at once; the picker has 16 icons and 6 colours, each drawn with a visible stroke, usable by keyboard with a visible focus ring; a Google-only account sees "Set a password" and no current-password field; a failed load shows the reason and Try again; no horizontal scroll at 380, 768 and 1280 px. (AC-74 is kept free for colour themes, which come in a later release.)
 
 ## Spec vs result
 
@@ -208,4 +218,5 @@ Every database call is asynchronous behind one small interface (`get`, `all`, `r
 - **Changed after checking:** added AC-36 (capacity cannot drop below the member count) and AC-37 (migrations) after writing the services.
 - **Changed after real use:** the first model name I chose (`gemini-2.5-flash`) answered 404 for a new API key, and the larger `gemini-flash-latest` was too slow for the 8 second limit (503 and timeout). `gemini-flash-lite-latest` returned valid questions and tags for real notes; the fallback message appeared correctly for each failure.
 - **Passed (UI):** AC-29 to AC-33, AC-53, AC-54, AC-58 and AC-59 and the UI checklist, by `node tools/ui-check.js` (57 checks in headless Chromium against the real services and a fake model, plus the contrast and token tests AC-51 and AC-52 in `npm test`). These ran on a stand-in server, not on the Express app, and not in a real person's browser.
+- **Profile (release 1):** AC-72, AC-73, AC-75 to AC-78 and AC-79 have tests under `tests/`; AC-80 is checked by `node tools/ui-check.js` (114 checks). The HTTP tests for the new routes were written but could not run in the sandbox where the code was written (no `express`); they need one `npm test` run in a full install. Colour themes are not built yet.
 - **Remaining scope:** a real Google sign-in against a registered OAuth client (the flow and its tests exist, but have only run against a fake Google), the model feature's screen (its service, route and fake-client tests exist, AC-19 to AC-25 and AC-42, but it has not yet run against the real Gemini API), a person walking the whole keyboard flow in a real browser and a real phone, the Express-served pages (AC-48 to AC-50 over HTTP have not run here), deployment, and the secret scan (AC-35).

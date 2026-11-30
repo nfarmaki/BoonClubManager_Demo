@@ -10,6 +10,7 @@ A place for reading circles. Readers browse open clubs and join one while there 
 - Open clubs with seats, search by club, book, author or host, and a club page with its book and meetings.
 - A calendar of the meetings of every club you host or have joined, as a month grid on a wide screen and a list on a phone.
 - A host's screens: create and edit a club, add meetings, ask the assistant for discussion questions.
+- A profile page: change your display name, pick an avatar (16 reading icons in 6 colours, or your initials), and change or set a password. Your e-mail can't be changed.
 - An MCP server, so an AI assistant can list clubs, join and leave them, and read upcoming meetings, acting as one signed-in user.
 
 ## Run it on your computer

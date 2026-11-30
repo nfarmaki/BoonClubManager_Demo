@@ -61,6 +61,7 @@ The page is plain HTML, one stylesheet pair and nine small JavaScript modules, w
 - Content Security Policy allows only the site's own scripts and styles; also `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and no `X-Powered-By`.
 - Sign-in attempts are rate limited (AC-68), passwords are capped at bcrypt's 72 bytes (AC-69), and every text has a length limit (AC-63).
 - Authorization is in the service layer, so the web API and the MCP tools cannot disagree (AC-5, AC-7, AC-8 and AC-47). A request body is limited to 100 KB.
+- Profile changes (name, avatar, password) go through one service that only ever acts on the signed-in person (AC-72 to AC-76); a password change needs the current password and wrong guesses are rate limited like sign-ins; the e-mail cannot be changed, so nobody can claim another person's Google link.
 - A Google sign-in links to an existing account only when Google says the e-mail is verified (AC-3, AC-4).
 - All SQL uses placeholders; the interface turns `?` into `$1, $2` for PostgreSQL.
 - How I checked: the tests named above, `node checks/ex2.mjs`, a search of the tree and history for secret patterns, and reading `src/app.js`.
