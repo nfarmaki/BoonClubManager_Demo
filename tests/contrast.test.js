@@ -30,3 +30,10 @@ test('AC-52 the stylesheets use design tokens: no colour value is written anywhe
   const raw = declarations.map((l) => l.trim()).filter((l) => /[:\s(]-?\d*\.?\d+(px|rem|em)\b/.test(l.replace(/var\([^)]*\)/g, '')));
   assert.deepEqual(raw.filter((l) => !['width: 1px;', 'height: 1px;'].includes(l)), []);
 });
+
+test('AC-79 the avatar picture colour has at least 3:1 against each of the six avatar colours', () => {
+  const rows = measure().filter((r) => r.fg === 'color-on-avatar');
+  assert.deepEqual(rows.map((r) => r.bg).sort(), ['spine-0', 'spine-1', 'spine-2', 'spine-3', 'spine-4', 'spine-5']);
+  const failing = rows.filter((r) => r.value < 3).map((r) => `${r.bg} is ${r.value.toFixed(2)}:1`);
+  assert.deepEqual(failing, []);
+});

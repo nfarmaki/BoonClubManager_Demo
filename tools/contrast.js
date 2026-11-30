@@ -45,6 +45,8 @@ const PAIRS = [
   ['color-on-accent', 'color-accent-strong', 4.5, 'button text on hover'],
   ['color-accent-strong', 'color-bg', 4.5, 'link on hover'],
   ['color-accent-strong', 'color-surface', 4.5, 'link on hover'],
+  // The picture inside an avatar is not text, so it needs 3:1 (WCAG 1.4.11) on each avatar colour.
+  ...[0, 1, 2, 3, 4, 5].map((n) => ['color-on-avatar', `spine-${n}`, 3, 'avatar picture']),
   // Non-text parts of the interface need 3:1 (WCAG 1.4.11).
   ['color-border', 'color-bg', 3, 'borders and input outlines'],
   ['color-border', 'color-surface', 3, 'borders and input outlines'],
