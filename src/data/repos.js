@@ -13,6 +13,16 @@ const users = {
     db.get('SELECT * FROM auth_identities WHERE provider = ? AND provider_subject = ?', [provider, subject]),
   insertIdentity: (db, userId, provider, subject) =>
     db.run('INSERT INTO auth_identities (user_id, provider, provider_subject) VALUES (?, ?, ?)', [userId, provider, subject]),
+  // Writes only the fields that are present. The column names come from this fixed map, never from the request.
+  updateProfile: (db, id, fields) => {
+    const columns = { displayName: 'display_name', avatarIcon: 'avatar_icon', avatarColor: 'avatar_color' };
+    const keys = Object.keys(columns).filter((key) => key in fields);
+    if (keys.length === 0) return undefined;
+    return db.run(`UPDATE users SET ${keys.map((key) => `${columns[key]} = ?`).join(', ')} WHERE id = ?`, [...keys.map((key) => fields[key]), id]);
+  },
+  setPasswordHash: (db, id, passwordHash) => db.run('UPDATE users SET password_hash = ? WHERE id = ?', [passwordHash, id]),
+  identityProviders: async (db, userId) =>
+    (await db.all('SELECT provider FROM auth_identities WHERE user_id = ? ORDER BY provider', [userId])).map((row) => row.provider),
 };
 
 const tokens = {
@@ -30,6 +40,7 @@ const books = {
 // Every club read carries its current book, its host's name and how many members it has,
 // so screens need no second request.
 const CLUB_SELECT = `SELECT c.*, b.title AS book_title, b.author AS book_author, u.display_name AS host_name,
+         u.avatar_icon AS host_avatar_icon, u.avatar_color AS host_avatar_color,
          (SELECT CAST(COUNT(*) AS INTEGER) FROM club_memberships m WHERE m.club_id = c.id) AS member_count
     FROM clubs c
     LEFT JOIN books b ON b.id = c.current_book_id

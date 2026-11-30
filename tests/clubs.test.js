@@ -126,3 +126,15 @@ test('AC-56 every club carries its host\'s display name', async () => {
   assert.equal((await s.clubs.getClub(club.id)).host_name, 'Alice');
   assert.equal((await s.clubs.listOpenClubs())[0].host_name, 'Alice');
 });
+
+test('AC-77 every club read carries the host avatar, empty until the host picks one', async () => {
+  const { s, db, alice } = await setup();
+  const created = await s.clubs.createClub(alice.id, club());
+  assert.equal((await s.clubs.getClub(created.id)).host_avatar_icon, null);
+  await require('../src/data/repos').users.updateProfile(db, alice.id, { avatarIcon: 'quill', avatarColor: 'plum' });
+  const [listed] = await s.clubs.listOpenClubs();
+  assert.equal(listed.host_avatar_icon, 'quill');
+  assert.equal(listed.host_avatar_color, 'plum');
+  const [hosted] = await s.clubs.listHostedClubs(alice.id);
+  assert.equal(hosted.host_avatar_color, 'plum');
+});

@@ -26,4 +26,9 @@ const MAX_MEETING_YEARS_AHEAD = 2;
 // The largest id a PostgreSQL integer column can hold; anything bigger cannot exist.
 const MAX_ID = 2147483647;
 
-module.exports = { TAGS, MAX_CAPACITY, LIMITS, MAX_MEETING_YEARS_AHEAD, MAX_ID };
+// What a person may pick for their avatar. The service rejects anything not on these lists, so the
+// database only ever holds these keys. public/js/avatars.js draws one picture per icon key.
+const AVATAR_ICONS = Object.freeze(['open-book', 'book-stack', 'closed-book', 'bookmark', 'bookmarks', 'quill', 'pencil', 'pen-nib', 'notebook', 'glasses', 'quotation', 'library', 'teacup', 'candle', 'lamp', 'key']);
+const AVATAR_COLORS = Object.freeze(['crimson', 'forest', 'navy', 'plum', 'brass', 'slate']);
+
+module.exports = { AVATAR_ICONS, AVATAR_COLORS, TAGS, MAX_CAPACITY, LIMITS, MAX_MEETING_YEARS_AHEAD, MAX_ID };

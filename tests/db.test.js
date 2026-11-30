@@ -9,9 +9,9 @@ const { fakeHasher } = require('./helpers');
 test('AC-37 migrations are recorded and running them again changes nothing', async () => {
   const db = await openDb();
   const before = await db.all('SELECT name FROM schema_migrations ORDER BY name');
-  assert.deepEqual(before.map((r) => r.name), ['001_initial.sql', '002_session_tokens.sql', '003_sessions.sql']);
+  assert.deepEqual(before.map((r) => r.name), ['001_initial.sql', '002_session_tokens.sql', '003_sessions.sql', '004_profile.sql']);
   await migrate(db);
-  assert.equal((await db.get('SELECT COUNT(*) AS n FROM schema_migrations')).n, 3);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM schema_migrations')).n, 4);
 });
 
 test('AC-37 a failed transaction rolls back every change in it', async () => {

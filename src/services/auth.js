@@ -5,13 +5,13 @@ const crypto = require('node:crypto');
 const { nonEmptyString } = require('./validate');
 const { LIMITS } = require('../constants');
 const { isUniqueViolation } = require('../data/errors');
+const { publicUser } = require('./publicUser');
 
 const MIN_PASSWORD = 8;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_TAKEN = 'An account with this e-mail already exists.';
 const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
-const publicUser = (u) => ({ id: u.id, email: u.email, displayName: u.display_name });
 
 // hasher is injected ({ hash, verify }) so tests do not need the real bcrypt.
 module.exports = function authService({ db, repos, hasher, now, loginLimiter }) {
