@@ -75,6 +75,7 @@ The page is plain HTML, one stylesheet pair and nine small JavaScript modules, w
 5. **The demo accounts share one published password.** They exist only if the seed was run against the public database; remove them or change the password if that matters.
 6. **Free-tier limits:** Render sleeps when idle; Neon's free plan and the Gemini free tier have usage limits and their data-handling terms apply to what is sent.
 7. **Logging is plain text to Render's log;** there is no alerting.
+8. **Changing a password does not sign out other devices or end MCP tokens.** A session that was already open elsewhere stays open until it expires (seven days). The profile routes and tests are described in `docs/PROFILE_EXPLAINED.md`; their HTTP tests need one run on a full install.
 
 ## Model feature in production
 
