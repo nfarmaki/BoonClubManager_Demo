@@ -135,23 +135,27 @@ function deleteClub(ctx, club) {
 
 function meetingsSection(ctx, club) {
   const listSlot = h('div', {});
+  const heading = h('h3', {}, 'Schedule a meeting');
+  const form = meetingForm(ctx, club, () => refresh(), (editing) => { heading.textContent = editing ? 'Edit this meeting' : 'Schedule a meeting'; });
   const refresh = () => loadInto(listSlot, () => api('GET', `/clubs/${club.id}/meetings`), (meetings) => {
     if (meetings.length === 0) return emptyView('No meetings yet', 'Schedule the first discussion below.');
     return h('ul', { class: 'meetings' }, meetings.map((m) => meetingCard(m, {
-      extra: actionButton({
-        label: 'Delete this meeting',
-        busyLabel: 'Deleting…',
-        kind: 'button--quiet',
-        run: () => api('DELETE', `/meetings/${m.id}`),
-        onDone: () => { announce('Meeting deleted.'); refresh(); },
-      }),
+      extra: h('div', { class: 'row-actions' },
+        h('button', { class: 'button button--quiet', type: 'button', onclick: () => form.edit(m) }, 'Edit this meeting'),
+        actionButton({
+          label: 'Delete this meeting',
+          busyLabel: 'Deleting…',
+          kind: 'button--quiet',
+          run: () => api('DELETE', `/meetings/${m.id}`),
+          onDone: () => { announce('Meeting deleted.'); form.reset(); refresh(); },
+        })),
     })));
   });
   refresh();
-  return h('div', { class: 'stack' }, listSlot, h('h3', {}, 'Schedule a meeting'), meetingForm(ctx, club, refresh));
+  return h('div', { class: 'stack' }, listSlot, heading, form);
 }
 
-function meetingForm(ctx, club, onSaved) {
+function meetingForm(ctx, club, onSaved, onMode = () => {}) {
   const limits = ctx.config.limits ?? {};
   const message = h('div', {});
   const suggestStatus = h('div', {});
@@ -169,6 +173,39 @@ function meetingForm(ctx, club, onSaved) {
 
   const suggestButton = h('button', { class: 'button button--quiet', type: 'button', onclick: suggest }, 'Suggest questions');
   const save = h('button', { class: 'button', type: 'submit' }, 'Save meeting');
+  const cancel = h('button', { class: 'button button--quiet', type: 'button', hidden: true, onclick: () => reset() }, 'Cancel');
+  let editingId = null;
+
+  // datetime-local wants the person's own clock time, not UTC
+  const localValue = (iso) => {
+    const d = new Date(iso);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+  function reset() {
+    editingId = null;
+    [when, place, topic, notes, ...questions].forEach((f) => { f.input.value = ''; });
+    boxes.forEach((b) => { b.input.checked = false; });
+    suggestStatus.replaceChildren();
+    message.replaceChildren();
+    save.textContent = 'Save meeting';
+    cancel.hidden = true;
+    onMode(false);
+  }
+  function edit(meeting) {
+    reset();
+    editingId = meeting.id;
+    when.input.value = localValue(meeting.starts_at);
+    place.input.value = meeting.place_or_link;
+    topic.input.value = meeting.topic;
+    questions.forEach((q, i) => { q.input.value = meeting.questions[i] ?? ''; });
+    boxes.forEach((b) => { b.input.checked = meeting.tags.includes(b.input.value); });
+    save.textContent = 'Save changes';
+    cancel.hidden = false;
+    onMode(true);
+    form.scrollIntoView({ block: 'start' });
+    when.input.focus();
+    announce('Editing this meeting. Change what you need, then save.');
+  }
 
   async function suggest() {
     suggestStatus.replaceChildren();
@@ -197,7 +234,7 @@ function meetingForm(ctx, club, onSaved) {
     }
   }
 
-  return h('form', {
+  const form = h('form', {
     class: 'form',
     novalidate: true,
     onsubmit: async (event) => {
@@ -209,31 +246,36 @@ function meetingForm(ctx, club, onSaved) {
       }
       if (picked.length > 2) return message.replaceChildren(notice('Choose at most two tags.', 'error'));
 
+      const wasEditing = editingId !== null;
       save.disabled = true;
       save.textContent = 'Saving…';
       try {
-        await api('POST', `/clubs/${club.id}/meetings`, {
+        const body = {
           startsAt: new Date(when.input.value).toISOString(),
           placeOrLink: place.input.value,
           topic: topic.input.value,
           questions: questions.map((q) => q.input.value).filter((q) => q.trim()),
           tags: picked,
-        });
-        message.replaceChildren(notice('Meeting scheduled.', 'success'));
-        announce('Meeting scheduled.');
-        [when, place, topic, notes, ...questions].forEach((f) => { f.input.value = ''; });
-        boxes.forEach((b) => { b.input.checked = false; });
-        suggestStatus.replaceChildren();
+        };
+        if (wasEditing) await api('PUT', `/meetings/${editingId}`, body);
+        else await api('POST', `/clubs/${club.id}/meetings`, body);
+        reset();
+        const done = wasEditing ? 'Meeting saved.' : 'Meeting scheduled.';
+        message.replaceChildren(notice(done, 'success'));
+        announce(done);
         onSaved();
       } catch (error) {
         message.replaceChildren(notice(messageOf(error), 'error'));
       } finally {
         save.disabled = false;
-        save.textContent = 'Save meeting';
+        save.textContent = editingId !== null ? 'Save changes' : 'Save meeting';
       }
     },
   }, when.node, place.node, topic.node, notes.node, h('div', { class: 'stack-tight' }, suggestButton, suggestStatus),
   ...questions.map((q) => q.node),
   h('fieldset', {}, h('legend', {}, 'Theme tags (up to 2)'), h('div', { class: 'checks' }, boxes.map((b) => b.node))),
-  message, save);
+  message, h('div', { class: 'row-actions' }, save, cancel));
+  form.edit = edit;
+  form.reset = reset;
+  return form;
 }

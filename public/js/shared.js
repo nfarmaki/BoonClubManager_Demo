@@ -5,6 +5,7 @@ import { h, formatWhen, announce } from './dom.js';
 import { api, messageOf } from './api.js';
 import { notice, spineClass } from './views.js';
 import { hostAvatar } from './avatars.js';
+import { shownSeats, takenSeats } from './seats.js';
 
 export const freePlaces = (club) => club.capacity - club.member_count;
 
@@ -15,8 +16,8 @@ export const bookLine = (club) => (club.book_title ? `Reading ${club.book_title}
 
 // One round seat per place, filled for each member. Big clubs are drawn as at most twelve seats.
 export function seats(club) {
-  const shown = Math.min(club.capacity, 12);
-  const taken = Math.round((Math.min(club.member_count, club.capacity) / club.capacity) * shown);
+  const shown = shownSeats(club);
+  const taken = takenSeats(club);
   return h('ul', { class: 'seats', 'aria-hidden': 'true' }, Array.from({ length: shown }, (_, i) => h('li', { class: i < taken ? 'seat seat--taken' : 'seat' })));
 }
 

@@ -210,6 +210,8 @@ Every database call is asynchronous behind one small interface (`get`, `all`, `r
 - [AC-78] Migration 004 adds the two avatar columns, empty for every existing user, in both the SQLite and PostgreSQL sets.
 - [AC-79] The picture colour inside an avatar has at least 3:1 contrast against each of the six avatar colours, measured by `tools/contrast.js`.
 - [AC-80] The Profile screen: a menu tab; a heading that takes focus; name, avatar and password save separately and say what happened; the menu shows a new name or avatar at once; the picker has 16 icons and 6 colours, each drawn with a visible stroke, usable by keyboard with a visible focus ring; a Google-only account sees "Set a password" and no current-password field; a failed load shows the reason and Try again; no horizontal scroll at 380, 768 and 1280 px.
+- [AC-81] A host can edit a meeting from the host page: the form opens filled with the saved date, place, topic, questions and tags, saving changes that meeting and adds no second one, and Cancel leaves it untouched.
+- [AC-82] The row of seats on a club never contradicts the text beside it: one member always fills a seat, and a club with a free place never shows every seat taken.
 
 ## Spec vs result
 

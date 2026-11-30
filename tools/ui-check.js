@@ -20,6 +20,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const results = [];
 const acFor = (name) => {
   if (/^profile:/.test(name)) return 'AC-80';
+  if (/^edit meeting:/.test(name)) return 'AC-81';
   if (/^host avatar/.test(name)) return 'AC-77';
   if (/^no horizontal scroll/.test(name)) return 'AC-32';
   if (/^signing out/.test(name)) return 'AC-53';
@@ -94,7 +95,10 @@ async function main() {
       return [201, await s.meetings.createMeeting(id, +m[1], body)];
     }
     if ((m = u.match(/^\/clubs\/(\d+)\/meeting-suggestions$/))) return [200, await s.assistant.suggest(id, +m[1], body?.notes)];
-    if ((m = u.match(/^\/meetings\/(\d+)$/))) { await s.meetings.deleteMeeting(id, +m[1]); return [204, null]; }
+    if ((m = u.match(/^\/meetings\/(\d+)$/))) {
+      if (method === 'PUT') return [200, await s.meetings.updateMeeting(id, +m[1], body)];
+      await s.meetings.deleteMeeting(id, +m[1]); return [204, null];
+    }
     return [404, { error: 'That address does not exist.' }];
   };
 
@@ -308,13 +312,31 @@ async function main() {
   model.mode = 'ok';
 
   // schedule the meeting with the keyboard, then see it listed
-  await page.fill('input[type=datetime-local]', new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 16));
+  const meetingWhen = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 16);
+  await page.fill('input[type=datetime-local]', meetingWhen);
   await page.fill('label:has-text("Place or link") + .hint + input', 'Cafe Orlando, back room');
   await page.fill('label:has-text("Topic") + .hint + input', 'Chapters 6 to 10');
   await page.click('button:has-text("Save meeting")');
   await page.waitForSelector('.notice--success');
   check('saving a meeting shows success and lists it', (await page.textContent('.notice--success')) === 'Meeting scheduled.' && (await page.locator('.meeting').count()) === 2);
   await shot('14-meeting-saved');
+
+  // edit that meeting: the form opens filled with what was saved
+  const savedCard = page.locator('.meeting', { hasText: 'Chapters 6 to 10' });
+  await savedCard.locator('button:has-text("Edit this meeting")').click();
+  check('edit meeting: the form opens filled with the saved date, place and topic', (await page.inputValue('input[type=datetime-local]')) === meetingWhen && (await page.inputValue('label:has-text("Place or link") + .hint + input')) === 'Cafe Orlando, back room' && (await page.inputValue('label:has-text("Topic") + .hint + input')) === 'Chapters 6 to 10');
+  check('edit meeting: the saved questions and tags are filled in too', (await page.inputValue('label:has-text("Question 1") + input')).startsWith('Who is telling') && await page.locator('input[value=themes]').isChecked());
+  check('edit meeting: the screen says it is editing and offers Cancel', (await page.locator('form:has(input[type=datetime-local]) button:has-text("Save changes")').count()) === 1 && (await page.locator('form:has(input[type=datetime-local]) button:has-text("Cancel")').isVisible()));
+  await shot('23-meeting-edit');
+  await page.fill('label:has-text("Topic") + .hint + input', 'Chapters 6 to 12');
+  await page.click('form:has(input[type=datetime-local]) button:has-text("Save changes")');
+  await page.waitForSelector('.notice--success');
+  await page.locator('.meeting', { hasText: 'Chapters 6 to 12' }).waitFor();
+  check('edit meeting: saving changes the meeting and does not add a second one', (await page.textContent('.notice--success')) === 'Meeting saved.' && (await page.locator('.meeting', { hasText: 'Chapters 6 to 12' }).count()) === 1 && (await page.locator('.meeting').count()) === 2);
+  check('edit meeting: afterwards the form is empty and back to scheduling', (await page.locator('button:has-text("Save meeting")').count()) === 1 && !(await page.locator('form:has(input[type=datetime-local]) button:has-text("Cancel")').isVisible()) && (await page.inputValue('label:has-text("Topic") + .hint + input')) === '');
+  await page.locator('.meeting', { hasText: 'Chapters 6 to 12' }).locator('button:has-text("Edit this meeting")').click();
+  await page.click('form:has(input[type=datetime-local]) button:has-text("Cancel")');
+  check('edit meeting: Cancel empties the form and nothing is saved', (await page.locator('button:has-text("Save meeting")').count()) === 1 && (await page.inputValue('label:has-text("Topic") + .hint + input')) === '' && (await page.locator('.meeting', { hasText: 'Chapters 6 to 12' }).count()) === 1);
 
   // create a club, validation sentence, then success
   await page.goto(`${base}/#/host/new`); await page.waitForSelector('form');
