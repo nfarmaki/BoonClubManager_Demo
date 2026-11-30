@@ -45,6 +45,7 @@ const criteria = [
   ['AC-58', 'the calendar shows a month grid or a list, states the role in text, and My shelf shows the next meeting'],
   ['AC-59', 'the open clubs list can be searched and says so when nothing matches'],
   ['AC-71', 'the host page shows a summary and every club has its cover and next-meeting line'],
+  ['AC-80', 'the profile page saves name, avatar and password separately, shows the avatar in the menu, and works by keyboard'],
 ];
 
 for (const [id, what] of criteria) {
