@@ -3,7 +3,7 @@
 const express = require('express');
 const { requireAuth, startSession, endSession } = require('./http');
 
-module.exports = function authRoutes({ auth }) {
+module.exports = function authRoutes({ auth, profile }) {
   const router = express.Router();
 
   router.post('/auth/register', async (req, res) => {
@@ -26,6 +26,16 @@ module.exports = function authRoutes({ auth }) {
 
   router.get('/me', requireAuth, async (req, res) => {
     res.json(await auth.getUser(req.userId));
+  });
+
+  // Name and avatar. The service refuses anything else, the e-mail included.
+  router.patch('/me', requireAuth, async (req, res) => {
+    res.json(await profile.update(req.userId, req.body));
+  });
+
+  router.post('/me/password', requireAuth, async (req, res) => {
+    await profile.changePassword(req.userId, req.body, { address: req.ip });
+    res.status(204).end();
   });
 
   // A token for the MCP server (or another client). It is returned once and acts as the signed-in user only.

@@ -94,7 +94,7 @@ module.exports = function authService({ db, repos, hasher, now, loginLimiter }) 
     async getUser(id) {
       const user = await repos.users.findById(db, id);
       if (!user) throw unauthorized('Please sign in to continue.');
-      return publicUser(user);
+      return { ...publicUser(user), providers: await repos.users.identityProviders(db, id) };
     },
 
     // One person, one account: link by e-mail only when the provider says the address is verified.

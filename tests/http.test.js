@@ -245,6 +245,8 @@ test('AC-49 the config route is public and says whether Google is on and which t
     assert.ok(res.body.tags.includes('themes'));
     assert.equal(res.body.maxCapacity, 50);
     assert.equal(res.body.limits.clubName, 100);
+    assert.equal(res.body.avatars.icons.length, 16);
+    assert.equal(res.body.avatars.colors.length, 6);
   }));
 
 test('AC-50 /health answers 200, the site serves a titled page, and every response carries security headers', () =>
@@ -291,4 +293,64 @@ test('AC-55 over HTTP: the calendar needs a sign-in and shows the signed-in user
     await host.call('POST', `/api/clubs/${club.id}/meetings`, { startsAt: '2026-12-10T18:00:00Z', placeOrLink: 'Library', topic: 'Chapter 1' });
     const calendar = (await host.call('GET', '/api/me/calendar')).body;
     assert.deepEqual(calendar.map((m) => [m.topic, m.role]), [['Chapter 1', 'host']]);
+  }));
+
+test('AC-76 the profile routes return 401 when nobody is signed in', () =>
+  withServer(async (base) => {
+    const anon = new Client(base);
+    assert.equal((await anon.call('PATCH', '/api/me', { displayName: 'Ana' })).status, 401);
+    assert.equal((await anon.call('POST', '/api/me/password', { newPassword: 'whatever-1' })).status, 401);
+  }));
+
+test('AC-72 a signed-in user changes their display name, and a request that names the e-mail is refused', () =>
+  withServer(async (base) => {
+    const ana = new Client(base);
+    await ana.signUp('ana');
+    const changed = await ana.call('PATCH', '/api/me', { displayName: 'Ana M.' });
+    assert.equal(changed.status, 200);
+    assert.equal(changed.body.displayName, 'Ana M.');
+    assert.equal((await ana.call('GET', '/api/me')).body.displayName, 'Ana M.');
+    const refused = await ana.call('PATCH', '/api/me', { email: 'someone@example.com' });
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error, /display name/i);
+    assert.equal((await ana.call('GET', '/api/me')).body.email, 'ana@example.com');
+  }));
+
+test('AC-73 an avatar round-trips through /api/me, and a key that is not on the list gets 400', () =>
+  withServer(async (base) => {
+    const ana = new Client(base);
+    await ana.signUp('ana');
+    assert.deepEqual((await ana.call('PATCH', '/api/me', { avatar: { icon: 'lamp', color: 'forest' } })).body.avatar, { icon: 'lamp', color: 'forest' });
+    const me = (await ana.call('GET', '/api/me')).body;
+    assert.deepEqual(me.avatar, { icon: 'lamp', color: 'forest' });
+    assert.equal(me.hasPassword, true);
+    assert.deepEqual(me.providers, []);
+    assert.equal((await ana.call('PATCH', '/api/me', { avatar: { icon: '<script>', color: 'forest' } })).status, 400);
+    assert.equal((await ana.call('PATCH', '/api/me', { avatar: null })).body.avatar, null);
+  }));
+
+test('AC-77 a club card carries its host avatar', () =>
+  withServer(async (base) => {
+    const ana = new Client(base);
+    await ana.signUp('ana');
+    await ana.call('PATCH', '/api/me', { avatar: { icon: 'key', color: 'navy' } });
+    await ana.call('POST', '/api/clubs', { name: 'Slow readers', description: '', capacity: 5 });
+    const [club] = (await ana.call('GET', '/api/clubs')).body;
+    assert.equal(club.host_avatar_icon, 'key');
+    assert.equal(club.host_avatar_color, 'navy');
+  }));
+
+test('AC-75 changing the password: the right current password gives 204 and the new one signs in; a wrong one gives 400 and keeps the session', () =>
+  withServer(async (base) => {
+    const ana = new Client(base);
+    await ana.signUp('ana');
+    const wrong = await ana.call('POST', '/api/me/password', { currentPassword: 'nope', newPassword: 'brand-new-1' });
+    assert.equal(wrong.status, 400);
+    assert.match(wrong.body.error, /current password/i);
+    assert.equal((await ana.call('GET', '/api/me')).status, 200);
+    const done = await ana.call('POST', '/api/me/password', { currentPassword: 'password-1', newPassword: 'brand-new-1' });
+    assert.equal(done.status, 204);
+    const again = new Client(base);
+    assert.equal((await again.call('POST', '/api/auth/login', { email: 'ana@example.com', password: 'brand-new-1' })).status, 200);
+    assert.equal((await new Client(base).call('POST', '/api/auth/login', { email: 'ana@example.com', password: 'password-1' })).status, 401);
   }));

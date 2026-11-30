@@ -46,7 +46,9 @@ test('AC-2 a social-only account cannot sign in with a password', async () => {
 
 test('AC-5 getUser returns the public user, and an unknown user id is treated as signed out (401)', async () => {
   const { s, alice } = await setup();
-  assert.deepEqual(await s.auth.getUser(alice.id), { id: alice.id, email: 'alice@example.com', displayName: 'Alice', avatar: null, hasPassword: true });
+  assert.deepEqual(await s.auth.getUser(alice.id), { id: alice.id, email: 'alice@example.com', displayName: 'Alice', avatar: null, hasPassword: true, providers: [] });
+  await s.auth.signInWithProvider({ provider: 'google', subject: 'g-alice-2', email: 'alice@example.com', emailVerified: true });
+  assert.deepEqual((await s.auth.getUser(alice.id)).providers, ['google']);
   assert.equal((await thrown(() => s.auth.getUser(9999))).status, 401);
 });
 
