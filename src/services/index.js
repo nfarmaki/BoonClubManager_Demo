@@ -5,6 +5,7 @@ const clubsService = require('./clubs');
 const membershipsService = require('./memberships');
 const meetingsService = require('./meetings');
 const authService = require('./auth');
+const profileService = require('./profile');
 const discussionAssistantService = require('./discussionAssistant');
 const { createLoginLimiter } = require('../infra/loginLimiter');
 
@@ -15,8 +16,9 @@ function createServices({ db, hasher, modelClient = null, logger = console, now 
   const memberships = membershipsService({ db, repos, clubs });
   const meetings = meetingsService({ db, repos, clubs, now });
   const auth = authService({ db, repos, hasher, now, loginLimiter });
+  const profile = profileService({ db, repos, hasher, loginLimiter });
   const assistant = discussionAssistantService({ clubs, client: modelClient, logger });
-  return { clubs, memberships, meetings, auth, assistant };
+  return { clubs, memberships, meetings, auth, profile, assistant };
 }
 
 module.exports = { createServices };

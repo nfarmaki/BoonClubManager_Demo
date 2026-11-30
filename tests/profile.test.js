@@ -64,3 +64,97 @@ test('AC-75 the data layer lists how an account can sign in', async () => {
   assert.equal(viaGoogle.id, alice.id);
   assert.deepEqual(await repos.users.identityProviders(db, alice.id), ['google']);
 });
+
+const { thrown } = require('./helpers');
+const stored = (db, id) => db.get('SELECT * FROM users WHERE id = ?', [id]);
+
+test('AC-72 a new display name is trimmed and saved; spaces only, 61 characters and a number are refused and change nothing', async () => {
+  const { s, db, alice } = await setup();
+  assert.equal((await s.profile.update(alice.id, { displayName: '  Ana  ' })).displayName, 'Ana');
+  assert.equal((await stored(db, alice.id)).display_name, 'Ana');
+  for (const bad of ['   ', 'x'.repeat(61), 42, null]) {
+    assert.equal((await thrown(() => s.profile.update(alice.id, { displayName: bad }))).status, 400, String(bad));
+  }
+  assert.equal((await stored(db, alice.id)).display_name, 'Ana');
+  assert.equal((await s.profile.update(alice.id, { displayName: 'x'.repeat(60) })).displayName.length, 60);
+});
+
+test('AC-72 only displayName and avatar can be changed: an e-mail, an id, a theme, an empty or a non-object request is refused', async () => {
+  const { s, db, alice } = await setup();
+  for (const bad of [{ email: 'x@y.zz' }, { id: 2 }, { password_hash: 'x' }, { theme: 'parchment' }, {}, null, 'name', ['displayName']]) {
+    assert.equal((await thrown(() => s.profile.update(alice.id, bad))).status, 400, JSON.stringify(bad));
+  }
+  const row = await stored(db, alice.id);
+  assert.equal(row.email, 'alice@example.com');
+  assert.equal(row.display_name, 'Alice');
+});
+
+test('AC-73 an avatar is saved from the lists and can be cleared; anything else is refused and changes nothing', async () => {
+  const { s, db, alice } = await setup();
+  assert.deepEqual((await s.profile.update(alice.id, { avatar: { icon: 'quill', color: 'plum' } })).avatar, { icon: 'quill', color: 'plum' });
+  for (const bad of [{ icon: '<script>', color: 'plum' }, { icon: 'quill', color: 'pink' }, { icon: 'quill' }, { color: 'plum' }, 'quill', 7, {}]) {
+    assert.equal((await thrown(() => s.profile.update(alice.id, { avatar: bad }))).status, 400, JSON.stringify(bad));
+  }
+  assert.equal((await stored(db, alice.id)).avatar_icon, 'quill');
+  assert.equal((await s.profile.update(alice.id, { avatar: null })).avatar, null);
+  const row = await stored(db, alice.id);
+  assert.equal(row.avatar_icon, null);
+  assert.equal(row.avatar_color, null);
+});
+
+test('AC-73 name and avatar can change in one request, and a bad part stops both', async () => {
+  const { s, db, alice } = await setup();
+  const user = await s.profile.update(alice.id, { displayName: 'Ana', avatar: { icon: 'key', color: 'navy' } });
+  assert.equal(user.displayName, 'Ana');
+  assert.equal(user.avatar.icon, 'key');
+  assert.equal((await thrown(() => s.profile.update(alice.id, { displayName: 'Bea', avatar: { icon: 'nope', color: 'navy' } }))).status, 400);
+  assert.equal((await stored(db, alice.id)).display_name, 'Ana');
+});
+
+test('AC-75 the right current password changes the password; a wrong, missing or non-text one is refused with 400', async () => {
+  const { s, db, alice } = await setup();
+  await s.profile.changePassword(alice.id, { currentPassword: 'password-1', newPassword: 'brand-new-1' });
+  assert.equal((await stored(db, alice.id)).password_hash, 'hashed:brand-new-1');
+  assert.equal((await s.auth.login({ email: 'alice@example.com', password: 'brand-new-1' })).id, alice.id);
+  for (const current of ['wrong', undefined, 123, 'x'.repeat(100)]) {
+    const error = await thrown(() => s.profile.changePassword(alice.id, { currentPassword: current, newPassword: 'another-new-2' }));
+    assert.equal(error.status, 400, String(current));
+    assert.match(error.message, /current password/i);
+  }
+  assert.equal((await stored(db, alice.id)).password_hash, 'hashed:brand-new-1');
+});
+
+test('AC-75 the new password follows the sign-up rules: at least 8 characters, at most 72 bytes, text only', async () => {
+  const { s, db, alice } = await setup();
+  for (const bad of ['short', 'é'.repeat(37), undefined, 12345678]) {
+    assert.equal((await thrown(() => s.profile.changePassword(alice.id, { currentPassword: 'password-1', newPassword: bad }))).status, 400, String(bad));
+  }
+  assert.equal((await stored(db, alice.id)).password_hash, 'hashed:password-1');
+  assert.equal((await thrown(() => s.profile.changePassword(alice.id, undefined))).status, 400);
+});
+
+test('AC-75 a Google-only account sets a first password without a current one, then signs in with it', async () => {
+  const { s, db } = await setup();
+  const social = await s.auth.signInWithProvider({ provider: 'google', subject: 'g-1', email: 'social@example.com', emailVerified: true });
+  await s.profile.changePassword(social.id, { newPassword: 'first-password' });
+  assert.equal((await stored(db, social.id)).password_hash, 'hashed:first-password');
+  assert.equal((await s.auth.login({ email: 'social@example.com', password: 'first-password' })).id, social.id);
+  assert.equal((await s.auth.getUser(social.id)).hasPassword, true);
+});
+
+test('AC-75 five wrong current passwords from one address lock further attempts, even with the right one', async () => {
+  const { s, alice } = await setup();
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal((await thrown(() => s.profile.changePassword(alice.id, { currentPassword: 'nope', newPassword: 'whatever-1' }, { address: '10.0.0.1' }))).status, 400);
+  }
+  const locked = await thrown(() => s.profile.changePassword(alice.id, { currentPassword: 'password-1', newPassword: 'whatever-1' }, { address: '10.0.0.1' }));
+  assert.equal(locked.status, 429);
+  assert.match(locked.message, /Try again in \d+ min/);
+  await s.profile.changePassword(alice.id, { currentPassword: 'password-1', newPassword: 'whatever-1' }, { address: '10.0.0.2' });
+});
+
+test('AC-76 a user that does not exist is treated as signed out on both profile actions', async () => {
+  const { s } = await setup();
+  assert.equal((await thrown(() => s.profile.update(9999, { displayName: 'Ghost' }))).status, 401);
+  assert.equal((await thrown(() => s.profile.changePassword(9999, { newPassword: 'whatever-1' }))).status, 401);
+});

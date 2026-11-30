@@ -2,12 +2,11 @@
 
 const { badRequest, unauthorized, forbidden, conflict, tooManyRequests } = require('../errors');
 const crypto = require('node:crypto');
-const { nonEmptyString } = require('./validate');
+const { nonEmptyString, checkNewPassword } = require('./validate');
 const { LIMITS } = require('../constants');
 const { isUniqueViolation } = require('../data/errors');
 const { publicUser } = require('./publicUser');
 
-const MIN_PASSWORD = 8;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const EMAIL_TAKEN = 'An account with this e-mail already exists.';
 const TOKEN_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
@@ -51,12 +50,7 @@ module.exports = function authService({ db, repos, hasher, now, loginLimiter }) 
     async register({ email, password, displayName }) {
       const address = nonEmptyString(email, 'E-mail', LIMITS.email).toLowerCase();
       if (!EMAIL_SHAPE.test(address)) throw badRequest('Enter a valid e-mail address.');
-      if (typeof password !== 'string' || password.length < MIN_PASSWORD) {
-        throw badRequest(`Password must be at least ${MIN_PASSWORD} characters.`);
-      }
-      if (Buffer.byteLength(password) > LIMITS.passwordBytes) {
-        throw badRequest(`Password must be at most ${LIMITS.passwordBytes} bytes long (about that many characters; accented letters and emoji count extra).`);
-      }
+      checkNewPassword(password);
       let name = '';
       if (displayName !== undefined && displayName !== null) {
         if (typeof displayName !== 'string') throw badRequest('Display name must be text.');
