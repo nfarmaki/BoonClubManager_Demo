@@ -163,7 +163,7 @@ function meetingForm(ctx, club, onSaved, onMode = () => {}) {
   const place = field('Place or link', textInput({ required: true, autocomplete: 'off', maxlength: limits.meetingPlace }), 'A room, an address or a video link.');
   const topic = field('Topic', textInput({ required: true, autocomplete: 'off', maxlength: limits.meetingTopic }), 'For example: chapters 1 to 5.');
   const notes = field('Notes for question ideas', (fid, hint) => h('textarea', { id: fid, rows: '4', 'aria-describedby': hint }),
-    'Optional. Paste a blurb or chapter notes. Only this text is sent to the model, and nothing is saved until you save the meeting.');
+    'Optional. Paste a blurb or chapter notes. Only this text is sent to the model, and nothing is saved until you save the meeting. Do not paste personal or private information, because the model provider may use it to improve its products.');
   const questions = [1, 2, 3].map((n) => field(`Question ${n}`, textInput({ autocomplete: 'off', maxlength: limits.question })));
   const boxes = ctx.config.tags.map((tag) => {
     const fid = uid('tag');
