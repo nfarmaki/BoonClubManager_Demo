@@ -2,7 +2,7 @@
 
 ## Project option
 
-Own topic: Book Club Manager (registered in My course as an own topic; approval status to be confirmed).
+Own topic: Book Club Manager (registered in My course as an own topic; approved).
 
 Users are readers who join reading circles and hosts who run them. Any signed-in user can be both. Entities: `users`, `auth_identities`, `books`, `clubs`, `meetings`, `club_memberships`. The many-to-many relation is users ↔ clubs, stored in `club_memberships`.
 
