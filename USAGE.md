@@ -2,6 +2,8 @@
 
 | Date | Tool | Input tokens | Output tokens | Credits | List-price cost |
 |---|---|---:|---:|---|---:|
-| 2026-11-29 | Claude (spec and first slice) | — | — | — | — |
-| 2026-11-29 | Claude (interface, sign-in, model feature) | — | — | — | — |
-| 2026-11-30 | Claude (PostgreSQL, deployment, readiness) | — | — | — | — |
+| 2026-11-29 | Gemini CLI (spec and first slice) | — | — | — | — |
+| 2026-11-29 | Gemini CLI (interface, sign-in, model feature) | — | — | — | — |
+| 2026-11-30 | Gemini CLI (PostgreSQL, deployment, readiness) | — | — | — | — |
+| 2026-11-30 | Gemini CLI (profile page) | — | — | — | — |
+| 2026-12-01 | Gemini CLI (bug fixes, clean-up) | — | — | — | — |
